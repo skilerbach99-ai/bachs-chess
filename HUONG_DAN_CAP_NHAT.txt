@@ -1,0 +1,23 @@
+BACH'S CHESS — FROM CHESS MASTER
+Premium UX update 1.2
+
+Diem moi:
+- Trang chu Bách's Chess voi slogan: Xuất phát hơi ngu, biến thành thiên tài.
+- Tach buoc chon thoi gian, Elo Bot va mau quan khoi man hinh ban co.
+- Sau khi bam Vao ban co, ban co duoc hien thi lon hon trong man hinh tran dau rieng.
+- Chess Academy co 6 bai hoc tuong tac: Tot, Ma, Tuong, Xe, Hau va Chieu het trong 1 nuoc.
+- Tien do bai hoc duoc luu tren trinh duyet (localStorage).
+- Am thanh mac dinh lon hon (toi thieu 65% neu may da luu muc am luong cu), van co thanh dieu chinh.
+- Phan tich game tai su dung ket qua vi tri sau nuoc truoc lam vi tri truoc nuoc tiep theo, giam so lan goi engine.
+- Giu lai Stockfish, MultiPV, PGN/FEN, xem lai, thong ke va cai dat ban co.
+
+Cach chay tren Mac:
+1. Giai nen ZIP.
+2. Mo Terminal tai thu muc chess-master-ai.
+3. npm install
+4. npm run build
+5. npm run dev
+6. Mo http://localhost:5173
+
+Ghi chu: Elo Bot su dung UCI_LimitStrength va UCI_Elo trong khoang 1320-2800 (gioi han cua engine cau hinh).
+Cac bai hoc hien co la 6 bai thuc hanh nhap mon, khong phai day du 5 cap do hoc vien trong tai lieu tong the.

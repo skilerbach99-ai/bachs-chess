@@ -1,0 +1,484 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Chess, type Square } from 'chess.js';
+import { Chessboard } from 'react-chessboard';
+import { CartesianGrid, Line, LineChart, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+
+type Side = 'white' | 'black';
+type Mark = 'Best'|'Excellent'|'Good'|'Inaccuracy'|'Mistake'|'Blunder'|'Missed Win';
+type Ply = { san:string; fen:string; beforeFen:string; mover:Side; mark?:Mark; cp?:number; best?:string; loss?:number; variations?:Variation[]; from?:Square; to?:Square };
+type EvalPoint = {move:number; cp:number; mark?:Mark; fen:string};
+const levels = ['Beginner','Easy','Casual','Intermediate','Advanced','Expert','Master','Grandmaster'];
+const times = [{label:'Không giới hạn',value:0},{label:'1 phút',value:1},{label:'3 phút',value:3},{label:'5 phút',value:5},{label:'10 phút',value:10},{label:'15 phút',value:15},{label:'30 phút',value:30}];
+const depthFor = (level:number) => [3,5,7,9,11,13,15,17][level-1];
+
+type EngineMode = 'quick' | 'standard' | 'deep' | 'maximum';
+type Variation = { multipv:number; cp:number|null; mate:number|null; pv:string; depth:number; nodes:number };
+type SearchResult = { bestmove:string; cp:number|null; mate:number|null; variations:Variation[]; depth:number; nodes:number };
+type SearchOptions = { multiPV?:number; threads?:number; hash?:number; skill?:number; limitStrength?:boolean; elo?:number; moveOverhead?:number };
+type AppScreen = 'home' | 'setup' | 'game' | 'lessons';
+type ChessLesson = { id:string; title:string; level:string; duration:string; description:string; instruction:string; fen:string; from:Square; to:Square; success:string; theory:string };
+const CHESS_LESSONS:ChessLesson[] = [
+  {id:'pawn',title:'Quân Tốt: bước đi đầu tiên',level:'Nhập môn',duration:'3 phút',description:'Hiểu cách Tốt di chuyển và vì sao kiểm soát trung tâm quan trọng.',instruction:'Kéo Tốt trắng từ e2 lên e4. Tốt ở vị trí ban đầu có thể đi một hoặc hai ô về phía trước.',fen:'4k3/8/8/8/8/8/4P3/4K3 w - - 0 1',from:'e2',to:'e4',success:'Chính xác! Tốt đã chiếm trung tâm và mở đường phát triển cho các quân phía sau.',theory:'Tốt đi thẳng một ô. Từ vị trí ban đầu, nó có thể đi hai ô nếu cả hai ô phía trước đều trống. Tốt ăn chéo, không ăn thẳng.'},
+  {id:'knight',title:'Quân Mã: chữ L đặc biệt',level:'Nhập môn',duration:'3 phút',description:'Luyện đường đi hình chữ L và khả năng nhảy qua quân khác của Mã.',instruction:'Di chuyển Mã trắng từ b1 đến c3. Mã đi hai ô theo một hướng rồi một ô vuông góc.',fen:'4k3/8/8/8/8/8/8/1N2K3 w - - 0 1',from:'b1',to:'c3',success:'Tốt lắm! Mã đã đến c3. Đây là ô phát triển thường gặp trong khai cuộc.',theory:'Mã là quân duy nhất có thể nhảy qua các quân khác. Mỗi nước đi tạo thành hình chữ L: hai ô theo hàng hoặc cột, rồi một ô vuông góc.'},
+  {id:'bishop',title:'Quân Tượng: kiểm soát đường chéo',level:'Nhập môn',duration:'3 phút',description:'Nhận biết đường chéo và cách Tượng hoạt động trên màu ô cố định.',instruction:'Di chuyển Tượng từ c1 đến f4 theo đường chéo.',fen:'4k3/8/8/8/8/8/8/2B1K3 w - - 0 1',from:'c1',to:'f4',success:'Đúng rồi! Tượng đã đi theo đường chéo ba ô.',theory:'Tượng đi chéo bao nhiêu ô tùy ý nếu đường đi thông thoáng. Mỗi Tượng luôn ở trên một màu ô trong suốt ván đấu.'},
+  {id:'rook',title:'Quân Xe: hàng và cột',level:'Nhập môn',duration:'3 phút',description:'Luyện di chuyển theo hàng ngang và cột dọc.',instruction:'Di chuyển Xe từ a1 lên a6. Đường cột a đang trống.',fen:'4k3/8/8/8/8/8/8/R3K3 w - - 0 1',from:'a1',to:'a6',success:'Hoàn thành! Xe đang kiểm soát cột a.',theory:'Xe đi ngang hoặc dọc bao nhiêu ô tùy ý. Xe phối hợp rất mạnh trên cột mở và ở tàn cuộc.'},
+  {id:'queen',title:'Quân Hậu: sức mạnh kết hợp',level:'Nhập môn',duration:'4 phút',description:'Kết hợp cách đi của Xe và Tượng để điều khiển Hậu.',instruction:'Di chuyển Hậu từ d1 đến h5 theo đường chéo.',fen:'4k3/8/8/8/8/8/8/3QK3 w - - 0 1',from:'d1',to:'h5',success:'Chính xác! Hậu kết hợp được cả đường ngang, dọc và chéo.',theory:'Hậu kết hợp sức mạnh của Xe và Tượng. Vì rất mạnh, không nên đưa Hậu ra quá sớm khi các quân nhẹ chưa phát triển.'},
+  {id:'mate1',title:'Chiếu hết trong một nước',level:'Chiến thuật cơ bản',duration:'4 phút',description:'Tìm nước kết thúc ván cờ bằng cách phối hợp Vua và Hậu.',instruction:'Trắng đi trước. Hãy tìm nước Hậu từ g6 đến g7 để chiếu hết Vua đen.',fen:'7k/8/5KQ1/8/8/8/8/8 w - - 0 1',from:'g6',to:'g7',success:'Chiếu hết! Hậu được Vua trắng bảo vệ nên Vua đen không thể bắt Hậu hoặc thoát khỏi đòn chiếu.',theory:'Chiếu hết xảy ra khi Vua bị chiếu và không còn nước đi hợp lệ nào để thoát chiếu, bắt quân đang chiếu hoặc chắn đường chiếu.'}
+];
+const BOT_ELO_CHOICES = [1320,1500,1700,1900,2100,2300,2500,2800];
+const levelFromElo = (elo:number) => Math.max(1, Math.min(8, BOT_ELO_CHOICES.findIndex(v=>v>=elo)+1 || 8));
+
+function useStockfish() {
+  type Job = {
+    resolve:(value:SearchResult)=>void;
+    reject:(reason:Error)=>void;
+    lines:string[];
+    fen:string;
+    depth:number;
+    movetime?:number;
+    timeout?:number;
+    handshakeTimeout?:number;
+    stopTimeout?:number;
+    timedOut:boolean;
+  };
+  const workerRef=useRef<Worker|null>(null);
+  const pending=useRef<Job|null>(null);
+  const readyPromiseRef=useRef<Promise<void>|null>(null);
+  const resolveReadyRef=useRef<(()=>void)|null>(null);
+  const readyWaiterRef=useRef<(()=>void)|null>(null);
+  const failedRef=useRef<Error|null>(null);
+  const queueRef=useRef<Promise<unknown>>(Promise.resolve());
+  const [ready,setReady]=useState(false);
+
+  useEffect(()=>{
+    let resolveReady!:()=>void;
+    let rejectReady!:(reason:Error)=>void;
+    const readyPromise=new Promise<void>((resolve,reject)=>{resolveReady=resolve;rejectReady=reject;});
+    readyPromiseRef.current=readyPromise;
+    resolveReadyRef.current=resolveReady;
+    const worker=new Worker(`${import.meta.env.BASE_URL}stockfish/stockfish-nnue-16-single.js`);
+    workerRef.current=worker;
+    worker.onmessage=(event:MessageEvent<string>)=>{
+      const line=String(event.data);
+      if(line==='uciok'){
+        worker.postMessage('isready');
+        return;
+      }
+      if(line==='readyok'){
+        setReady(true);
+        resolveReadyRef.current?.();
+        const onReady=readyWaiterRef.current;
+        if(onReady){readyWaiterRef.current=null;onReady();}
+        return;
+      }
+      const job=pending.current;
+      if(!job)return;
+      job.lines.push(line);
+      if(line.startsWith('bestmove')){
+        window.clearTimeout(job.timeout);
+        window.clearTimeout(job.handshakeTimeout);
+        window.clearTimeout(job.stopTimeout);
+        pending.current=null;
+        if(job.timedOut){
+          job.reject(new Error('Stockfish quá thời gian phản hồi. Engine đã được dừng an toàn.'));
+          return;
+        }
+        const infos=job.lines.filter(x=>x.startsWith('info ')&&x.includes(' score '));
+        const byPv=new Map<number,Variation>();
+        for(const info of infos){
+          const depth=Number(info.match(/\bdepth (\d+)/)?.[1]||0);
+          const multipv=Number(info.match(/\bmultipv (\d+)/)?.[1]||1);
+          const cpMatch=info.match(/\bscore cp (-?\d+)/),mateMatch=info.match(/\bscore mate (-?\d+)/);
+          const nodes=Number(info.match(/\bnodes (\d+)/)?.[1]||0);
+          const pv=info.match(/\bpv (.+)$/)?.[1]||'';
+          byPv.set(multipv,{multipv,cp:cpMatch?Number(cpMatch[1]):null,mate:mateMatch?Number(mateMatch[1]):null,pv,depth,nodes});
+        }
+        const variations=[...byPv.values()].sort((a,b)=>a.multipv-b.multipv);
+        const best=variations[0];
+        job.resolve({bestmove:line.trim().split(/\s+/)[1]||'(none)',cp:best?.cp??null,mate:best?.mate??null,variations,depth:best?.depth||0,nodes:best?.nodes||0});
+      }
+    };
+    worker.onerror=(event:ErrorEvent)=>{
+      const error=new Error(event.message||'Không thể khởi động Stockfish.');
+      failedRef.current=error;
+      rejectReady(error);
+      setReady(false);
+      const job=pending.current;
+      if(job){window.clearTimeout(job.timeout);window.clearTimeout(job.handshakeTimeout);window.clearTimeout(job.stopTimeout);pending.current=null;job.reject(error);}
+      readyWaiterRef.current=null;
+    };
+    worker.postMessage('uci');
+    return ()=>{
+      const job=pending.current;
+      if(job){window.clearTimeout(job.timeout);window.clearTimeout(job.handshakeTimeout);window.clearTimeout(job.stopTimeout);job.reject(new Error('Stockfish worker đã dừng.'));pending.current=null;}
+      readyWaiterRef.current=null;
+      worker.terminate();workerRef.current=null;
+    };
+  },[]);
+
+  const search=useCallback((fen:string,depth:number,movetime?:number,options:SearchOptions={})=>{
+    const runSearch=async()=>{
+      const worker=workerRef.current;
+      if(failedRef.current)throw failedRef.current;
+      if(!worker||!readyPromiseRef.current)throw new Error('Stockfish worker chưa khởi tạo.');
+      await readyPromiseRef.current;
+      if(failedRef.current)throw failedRef.current;
+      return new Promise<SearchResult>((resolve,reject)=>{
+        const job:Job={resolve,reject,lines:[],fen,depth,movetime,timedOut:false};
+        pending.current=job;
+        const opts:[string,string|number][]=[
+          ['Threads',Math.max(1,Math.min(1,options.threads||1))],
+          ['Hash',Math.max(16,Math.min(512,options.hash||64))],
+          ['MultiPV',Math.max(1,Math.min(5,options.multiPV||1))],
+          ['Skill Level',Math.max(0,Math.min(20,options.skill??20))],
+          ['UCI_LimitStrength',options.limitStrength?'true':'false'],
+          ['UCI_Elo',Math.max(1320,Math.min(2800,options.elo||1800))],
+          ['Move Overhead',Math.max(0,Math.min(500,options.moveOverhead??10))]
+        ];
+        opts.forEach(([name,value])=>worker.postMessage(`setoption name ${name} value ${value}`));
+        job.handshakeTimeout=window.setTimeout(()=>{
+          if(pending.current===job){pending.current=null;readyWaiterRef.current=null;reject(new Error('Stockfish không phản hồi lệnh isready.'));}
+        },15000);
+        readyWaiterRef.current=()=>{
+          if(pending.current!==job)return;
+          window.clearTimeout(job.handshakeTimeout);
+          worker.postMessage(`position fen ${fen}`);
+          job.timeout=window.setTimeout(()=>{
+            if(pending.current!==job)return;
+            job.timedOut=true;
+            worker.postMessage('stop');
+            job.stopTimeout=window.setTimeout(()=>{
+              if(pending.current===job){
+                const error=new Error('Stockfish không trả bestmove sau khi được yêu cầu dừng. Hãy tải lại trang để khởi động engine.');
+                failedRef.current=error;pending.current=null;workerRef.current=null;worker.terminate();setReady(false);job.reject(error);
+              }
+            },10000);
+          },Math.max(30000,(movetime||0)+15000));
+          worker.postMessage(movetime?`go movetime ${movetime}`:`go depth ${depth}`);
+        };
+        worker.postMessage('isready');
+      });
+    };
+    const task=queueRef.current.then(runSearch,runSearch);
+    queueRef.current=task.then(()=>undefined,()=>undefined);
+    return task;
+  },[]);
+  return {search,ready};
+}
+
+function scoreWhite(cp:number|null,mate:number|null,fen:string){
+  const side=fen.split(' ')[1];
+  const raw=mate!==null?(mate>0?10000:-10000):Math.max(-1000,Math.min(1000,cp??0));
+  return side==='w'?raw:-raw;
+}
+function classify(loss:number):Mark { if(loss<=12)return 'Best'; if(loss<=35)return 'Excellent'; if(loss<=70)return 'Good'; if(loss<=120)return 'Inaccuracy'; if(loss<=250)return 'Mistake'; return 'Blunder'; }
+function accuracyFromLoss(losses:number[]){ if(!losses.length)return 100; return Math.round(losses.reduce((s,x)=>s+100*Math.exp(-Math.max(0,x)/180),0)/losses.length*10)/10; }
+function getPositionMetrics(position:Chess){
+  const values={p:1,n:3,b:3.25,r:5,q:9,k:0};
+  let material=0;let whitePawns=0;let blackPawns=0;
+  for(const row of position.board())for(const piece of row)if(piece){const value=values[piece.type];material+=(piece.color==='w'?1:-1)*value;if(piece.type==='p'&&piece.color==='w')whitePawns++;if(piece.type==='p'&&piece.color==='b')blackPawns++;}
+  const center=['d4','e4','d5','e5'] as Square[];
+  const whiteCenter=center.filter(s=>position.isAttacked(s,'w')).length;
+  const blackCenter=center.filter(s=>position.isAttacked(s,'b')).length;
+  const squares=Array.from({length:64},(_,i)=>`${'abcdefgh'[i%8]}${8-Math.floor(i/8)}` as Square);
+  const whiteActivity=squares.filter(s=>position.isAttacked(s,'w')).length;
+  const blackActivity=squares.filter(s=>position.isAttacked(s,'b')).length;
+  return {material:Number(material.toFixed(1)),center:whiteCenter-blackCenter,activity:whiteActivity-blackActivity,whitePawns,blackPawns};
+}
+
+export default function App(){
+  const [screen,setScreen]=useState<AppScreen>('home');
+  const [setupElo,setSetupElo]=useState(()=>Number(localStorage.getItem('cmai-setup-elo')||'1700'));
+  const [setupMinutes,setSetupMinutes]=useState(10);
+  const [setupSide,setSetupSide]=useState<Side>('white');
+  const [selectedLesson,setSelectedLesson]=useState(0);
+  const [lessonFen,setLessonFen]=useState(CHESS_LESSONS[0].fen);
+  const [lessonSolved,setLessonSolved]=useState(false);
+  const [lessonMessage,setLessonMessage]=useState('Hãy đọc hướng dẫn rồi thực hiện nước đi trên bàn cờ.');
+  const [completedLessons,setCompletedLessons]=useState<string[]>(()=>{try{return JSON.parse(localStorage.getItem('bach-chess-lessons')||'[]') as string[]}catch{return [];}});
+  const [game,setGame]=useState(()=>new Chess());
+  const [history,setHistory]=useState<Ply[]>([]);
+  const [playerSide,setPlayerSide]=useState<Side>('white');
+  const [level,setLevel]=useState(3);
+  const [minutes,setMinutes]=useState(10);
+  const [remaining,setRemaining]=useState({white:minutes*60,black:minutes*60});
+  const [active,setActive]=useState(false);
+  const [thinking,setThinking]=useState(false);
+  const [tab,setTab]=useState<'moves'|'analysis'>('moves');
+  const [review,setReview]=useState(false);
+  const [reviewIndex,setReviewIndex]=useState(0);
+  const [analysis,setAnalysis]=useState<Ply[]>([]);
+  const [evalPoints,setEvalPoints]=useState<EvalPoint[]>([]);
+  const [analyzing,setAnalyzing]=useState(false);
+  const [analysisProgress,setAnalysisProgress]=useState({done:0,total:0});
+  const [hint,setHint]=useState('');
+  const [fenInput,setFenInput]=useState('');
+  const [showFen,setShowFen]=useState(false);
+  const [dark,setDark]=useState(()=>localStorage.getItem('cmai-dark')==='on');
+  const [showCredits,setShowCredits]=useState(false);
+  const [showSettings,setShowSettings]=useState(false);
+  const [engineMode,setEngineMode]=useState<EngineMode>(()=>(localStorage.getItem('cmai-engine-mode') as EngineMode)||'standard');
+  const [multiPV,setMultiPV]=useState(()=>Number(localStorage.getItem('cmai-multipv')||'3')); 
+  const [engineHash,setEngineHash]=useState(()=>Number(localStorage.getItem('cmai-hash')||'64'));
+  const [engineThreads]=useState(1);
+  const [limitStrength,setLimitStrength]=useState(false);
+  const [targetElo,setTargetElo]=useState(()=>Number(localStorage.getItem('cmai-elo')||'1800'));
+  const [moveOverhead,setMoveOverhead]=useState(()=>Number(localStorage.getItem('cmai-overhead')||'10'));
+  const [soundOn,setSoundOn]=useState(()=>localStorage.getItem('cmai-sound')!=='off');
+  const [soundVolume,setSoundVolume]=useState(()=>{
+    const saved=localStorage.getItem('cmai-volume');
+    const wasBoosted=localStorage.getItem('cmai-volume-boosted')==='yes';
+    const initial=saved===null?68:Number(saved);
+    if(!wasBoosted){localStorage.setItem('cmai-volume-boosted','yes');return Math.max(68,initial);}
+    return initial;
+  });
+  const [soundMoves,setSoundMoves]=useState(true);
+  const [soundAlerts,setSoundAlerts]=useState(true);
+  const [boardTheme,setBoardTheme]=useState(()=>localStorage.getItem('cmai-board-theme')||'classic');
+  const [flipped,setFlipped]=useState(false);
+  const [showNotation,setShowNotation]=useState(true);
+  const [variations,setVariations]=useState<Variation[]>([]);
+  const [message,setMessage]=useState('Chọn New Game để bắt đầu.');
+  const {search,ready}=useStockfish();
+  const gameRef=useRef(game); gameRef.current=game;
+  const historyRef=useRef(history); historyRef.current=history;
+  const engineConfig=useMemo(()=>({quick:{depth:10,time:220},standard:{depth:14,time:450},deep:{depth:18,time:900},maximum:{depth:22,time:1600}}[engineMode]),[engineMode]);
+  const engineOptions=useMemo(()=>({multiPV,threads:engineThreads,hash:engineHash,limitStrength,elo:targetElo,moveOverhead}),[multiPV,engineThreads,engineHash,limitStrength,targetElo,moveOverhead]);
+  const playSound=useCallback((kind:'move'|'capture'|'check'|'castle'|'promotion'|'end'|'click'|'start'|'mate'|'notification')=>{
+    if(!soundOn||(kind==='move'&&!soundMoves)||(kind!=='move'&&!soundAlerts))return;
+    try{
+      const AudioCtor=window.AudioContext||(window as any).webkitAudioContext;if(!AudioCtor)return;
+      const ctx=new AudioCtor();const osc=ctx.createOscillator();const gain=ctx.createGain();
+      const freq:Record<string,number>={move:420,capture:260,check:620,castle:360,promotion:760,end:190,click:520,start:540,mate:820,notification:680};
+      osc.type=kind==='capture'?'triangle':kind==='mate'?'square':'sine';osc.frequency.value=freq[kind];
+      gain.gain.setValueAtTime(Math.max(.001,soundVolume/100*.20),ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+(kind==='end'?.34:kind==='start'?.18:kind==='mate'?.28:.12));
+      osc.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+(kind==='end'?.36:kind==='start'?.2:kind==='mate'?.3:.14));osc.onended=()=>void ctx.close();
+    }catch{/* Audio is optional; gameplay must continue if a browser blocks it. */}
+  },[soundOn,soundMoves,soundAlerts,soundVolume]);
+  useEffect(()=>{localStorage.setItem('cmai-sound',soundOn?'on':'off');localStorage.setItem('cmai-volume',String(soundVolume));},[soundOn,soundVolume]);
+  useEffect(()=>{localStorage.setItem('bach-chess-lessons',JSON.stringify(completedLessons));},[completedLessons]);
+  useEffect(()=>{localStorage.setItem('cmai-setup-elo',String(setupElo));},[setupElo]);
+  useEffect(()=>{localStorage.setItem('cmai-engine-mode',engineMode);localStorage.setItem('cmai-multipv',String(multiPV));localStorage.setItem('cmai-board-theme',boardTheme);localStorage.setItem('cmai-dark',dark?'on':'off');localStorage.setItem('cmai-hash',String(engineHash));localStorage.setItem('cmai-elo',String(targetElo));localStorage.setItem('cmai-overhead',String(moveOverhead));},[engineMode,multiPV,boardTheme,dark,engineHash,targetElo,moveOverhead]);
+
+  const newGame=useCallback((side=playerSide,mins=minutes)=>{setScreen('game');const g=new Chess();setGame(g);gameRef.current=g;setHistory([]);historyRef.current=[];setAnalysis([]);setEvalPoints([]);setReview(false);setReviewIndex(0);setPlayerSide(side);setMinutes(mins);setRemaining({white:mins*60,black:mins*60});setActive(true);setThinking(false);setHint('');setMessage(side==='white'?'Đến lượt bạn — quân Trắng.':'Bot đang suy nghĩ — quân Trắng.');playSound('start');},[playerSide,minutes,playSound]);
+  const startConfiguredGame=()=>{setTargetElo(setupElo);setLimitStrength(true);setLevel(levelFromElo(setupElo));newGame(setupSide,setupMinutes);};
+  const openLesson=(index:number)=>{const safe=Math.max(0,Math.min(CHESS_LESSONS.length-1,index));setSelectedLesson(safe);setLessonFen(CHESS_LESSONS[safe].fen);setLessonSolved(false);setLessonMessage('Hãy thực hiện nước đi được yêu cầu trên bàn cờ.');setScreen('lessons');};
+  const resetLesson=()=>{setLessonFen(CHESS_LESSONS[selectedLesson].fen);setLessonSolved(false);setLessonMessage('Đã đặt lại thế cờ. Hãy thử lại.');};
+  const onLessonPieceDrop=({sourceSquare,targetSquare}:any)=>{
+    if(!targetSquare||lessonSolved)return false;
+    const lesson=CHESS_LESSONS[selectedLesson];
+    if(sourceSquare!==lesson.from||targetSquare!==lesson.to){setLessonMessage('Chưa đúng nước đi mục tiêu. Hãy đọc lại hướng dẫn và thử lại nhé.');playSound('notification');return false;}
+    try{
+      const position=new Chess(lessonFen);
+      const move=position.move({from:sourceSquare as Square,to:targetSquare as Square,promotion:'q'});
+      if(!move)return false;
+      setLessonFen(position.fen());setLessonSolved(true);setLessonMessage(lesson.success);setCompletedLessons(old=>old.includes(lesson.id)?old:[...old,lesson.id]);playSound(position.isCheckmate()?'mate':'move');
+      return true;
+    }catch{return false;}
+  };
+  const goToGameAnalysis=()=>{setScreen('game');setTab('analysis');};
+  const finishText=game.isCheckmate()?'Chiếu hết!':game.isDraw()?'Ván cờ hòa.':game.isCheck()?'Chiếu vua!':game.turn()===(playerSide==='white'?'w':'b')?'Đến lượt bạn':'Đến lượt Bot';
+  const clock=useMemo(()=> (n:number)=>`${Math.floor(n/60).toString().padStart(2,'0')}:${Math.floor(n%60).toString().padStart(2,'0')}` ,[]);
+
+  useEffect(()=>{if(!active||minutes===0||game.isGameOver()||review)return;const id=window.setInterval(()=>{setRemaining(r=>{const side=gameRef.current.turn()==='w'?'white':'black';const next={...r,[side]:Math.max(0,r[side]-1)};if(next[side]===0){setActive(false);setMessage(`${side==='white'?'Trắng':'Đen'} hết giờ.`);}return next;});},1000);return()=>window.clearInterval(id);},[active,minutes,game,review]);
+
+  const playMove=useCallback((from:Square,to:Square,promotion='q')=>{
+    if(!active||gameRef.current.isGameOver()||thinking||review)return false;
+    const g=new Chess(gameRef.current.fen());const before=g.fen();
+    try{const move=g.move({from,to,promotion});if(!move)return false;playSound(g.isCheckmate()?'mate':move.flags.includes('k')||move.flags.includes('q')?'castle':move.flags.includes('p')?'promotion':move.flags.includes('c')||move.flags.includes('e')?'capture':g.isCheck()?'check':'move');const item:Ply={san:move.san,fen:g.fen(),beforeFen:before,mover:move.color==='w'?'white':'black',from,to};const next=[...historyRef.current,item];historyRef.current=next;setHistory(next);setGame(g);gameRef.current=g;setHint('');setMessage(g.isGameOver()? (g.isCheckmate()?'Chiếu hết!': 'Ván cờ kết thúc.') : g.isCheck()?'Chiếu vua!':g.turn()===(playerSide==='white'?'w':'b')?'Đến lượt bạn':'Bot đang suy nghĩ');return true;}catch{return false;}
+  },[active,thinking,review,playerSide,playSound]);
+
+  const botMove=useCallback(async()=>{
+    const g=gameRef.current;if(!active||g.isGameOver()||g.turn()===(playerSide==='white'?'w':'b')||thinking)return;
+    setThinking(true);try{const result=await search(g.fen(),depthFor(level),undefined,{...engineOptions,multiPV:1,skill:limitStrength?20:Math.min(20,level*2+3)});if(result.bestmove&&result.bestmove!=='(none)'){const from=result.bestmove.slice(0,2) as Square,to=result.bestmove.slice(2,4) as Square,promotion=result.bestmove[4]||'q';const before=g.fen();const move=g.move({from,to,promotion});if(move){playSound(g.isCheckmate()?'mate':move.flags.includes('k')||move.flags.includes('q')?'castle':move.flags.includes('p')?'promotion':move.flags.includes('c')||move.flags.includes('e')?'capture':g.isCheck()?'check':'move');const next=[...historyRef.current,{san:move.san,fen:g.fen(),beforeFen:before,mover:move.color==='w'?'white':'black',from,to} as Ply];historyRef.current=next;setHistory(next);setGame(new Chess(g.fen()));setMessage(g.isGameOver()?(g.isCheckmate()?'Chiếu hết!':'Ván cờ kết thúc.'):g.isCheck()?'Chiếu vua!':'Đến lượt bạn');}}}catch(e){setMessage(`Lỗi engine: ${e instanceof Error?e.message:String(e)}`);}finally{setThinking(false);}},[active,playerSide,thinking,search,level,engineOptions,playSound,limitStrength]);
+  useEffect(()=>{if(active&&!game.isGameOver()&&game.turn()!==(playerSide==='white'?'w':'b')&&!thinking){const id=window.setTimeout(()=>void botMove(),250);return()=>window.clearTimeout(id);}},[game,active,playerSide,thinking,botMove]);
+
+  const onPieceDrop=useCallback(({sourceSquare,targetSquare}:any)=>{if(!targetSquare)return false;return playMove(sourceSquare as Square,targetSquare as Square,'q');},[playMove]);
+  const askHint=async()=>{try{setMessage('Stockfish đang tìm gợi ý…');const r=await search(game.fen(),engineConfig.depth+2,engineConfig.time,{...engineOptions,multiPV});setVariations(r.variations);setHint(r.bestmove);setMessage(`Gợi ý Stockfish: ${r.bestmove} · depth ${r.depth} · ${r.nodes.toLocaleString('vi-VN')} nodes`);}catch(e){setMessage(String(e));}};
+
+  const analyzeGame=async()=>{
+    if(!history.length){setMessage('Chưa có nước đi để phân tích.');return;}
+    // A short, fixed time budget keeps review responsive even for long games.
+    // Results are committed after every ply so the user can see progress immediately.
+    const snapshot=[...history];
+    setAnalyzing(true);setAnalysis([]);setEvalPoints([]);setAnalysisProgress({done:0,total:snapshot.length});
+    setTab('analysis');setReview(false);setMessage(`Đang phân tích 0/${snapshot.length} nước…`);
+    try{
+      const reviewed:Ply[]=[];const points:EvalPoint[]=[{move:0,cp:0,fen:new Chess().fen()}];
+      // The position after one ply is the position before the next ply. Reuse that
+      // engine result so a game needs N+1 searches, not 2N searches.
+      let beforeResult:SearchResult|undefined;
+      for(let i=0;i<snapshot.length;i++){
+        const p=snapshot[i];
+        const before=beforeResult || await search(p.beforeFen,engineConfig.depth,engineConfig.time,{...engineOptions,multiPV:Math.min(3,multiPV)});
+        const after=await search(p.fen,engineConfig.depth,engineConfig.time,{...engineOptions,multiPV:Math.min(3,multiPV)});
+        beforeResult=after;
+        const b=scoreWhite(before.cp,before.mate,p.beforeFen),a=scoreWhite(after.cp,after.mate,p.fen);
+        const loss=Math.max(0,p.mover==='white'?b-a:a-b);const winningBefore=p.mover==='white'?b:a;const mark=winningBefore>650&&loss>180?'Missed Win':classify(loss);
+        const row={...p,mark,cp:a,best:before.bestmove,loss,variations:before.variations};
+        reviewed.push(row);points.push({move:Math.ceil((i+1)/2),cp:a,mark,fen:p.fen});
+        setAnalysis([...reviewed]);setEvalPoints([...points]);
+        setAnalysisProgress({done:i+1,total:snapshot.length});
+        setMessage(`Đang phân tích ${i+1}/${snapshot.length} nước…`);
+      }
+      setReview(true);setReviewIndex(snapshot.length);setMessage('Phân tích hoàn tất. Chọn một nước đi để xem đánh giá.');
+    }catch(e){setMessage(`Phân tích bị gián đoạn: ${e instanceof Error?e.message:String(e)}. Các nước đã phân tích vẫn được giữ lại.`);}
+    finally{setAnalyzing(false);}
+  };
+  const shownFen=review?(reviewIndex===0?new Chess().fen():history[reviewIndex-1]?.fen||game.fen()):game.fen();
+  const shownGame=useMemo(()=>{try{return new Chess(shownFen);}catch{return new Chess();}},[shownFen]);
+  const displayedPly=review&&reviewIndex>0?history[reviewIndex-1]:history[history.length-1];
+  const boardSquareStyles=useMemo(()=>{const styles:Record<string,React.CSSProperties>={};if(displayedPly?.from&&displayedPly?.to){styles[displayedPly.from]={background:'rgba(246,220,94,.42)'};styles[displayedPly.to]={background:'rgba(246,220,94,.55)'};}return styles;},[displayedPly]);
+  const bestMoveArrow=hint&&hint.length>=4?[{startSquare:hint.slice(0,2),endSquare:hint.slice(2,4),color:'rgba(36,128,66,.78)'}]:[];
+  const goReview=(i:number)=>{setReview(true);setReviewIndex(Math.max(0,Math.min(history.length,i)));};
+  const movePairs=useMemo(()=>{const rows:string[][]=[];for(let i=0;i<history.length;i+=2)rows.push([history[i]?.san||'',history[i+1]?.san||'']);return rows;},[history]);
+  const whiteLoss=analysis.filter(x=>x.mover==='white').map(x=>x.loss||0),blackLoss=analysis.filter(x=>x.mover==='black').map(x=>x.loss||0);
+  const counts=(side:Side,mark:Mark)=>analysis.filter(x=>x.mover===side&&x.mark===mark).length;
+  const positionMetrics=useMemo(()=>getPositionMetrics(shownGame),[shownGame]);
+  const selectedAnalysis=reviewIndex>0?analysis[reviewIndex-1]:undefined;
+  const explanation=selectedAnalysis?selectedAnalysis.mark==='Missed Win'?'Bạn đã bỏ lỡ cơ hội chuyển hóa lợi thế lớn. Hãy so sánh nước tốt nhất của Stockfish với nước đã đi.':selectedAnalysis.mark==='Blunder'?'Nước đi này làm thay đổi đáng kể đánh giá thế cờ. Xem biến chính để tìm nước phản công mà bạn đã bỏ qua.':selectedAnalysis.mark==='Mistake'?'Nước đi này tạo ra một bất lợi rõ rệt. Hãy kiểm tra phương án tốt nhất và các nước tiếp theo.':selectedAnalysis.mark==='Inaccuracy'?'Nước đi vẫn có thể chơi được, nhưng Stockfish tìm thấy lựa chọn chính xác hơn.':'Nước đi giữ được phần lớn chất lượng của thế cờ theo đánh giá Stockfish.':'';
+  const gameOver=game.isGameOver();
+  const boardOrientation=review?'white':(flipped?(playerSide==='white'?'black':'white'):playerSide);
+  const status=review?'Đang xem lại ván đấu':gameOver?finishText:thinking?'Bot đang suy nghĩ…':finishText;
+  const pgn=game.pgn();
+  const importFen=()=>{try{const g=new Chess(fenInput.trim());setGame(g);gameRef.current=g;setHistory([]);historyRef.current=[];setAnalysis([]);setEvalPoints([]);setReview(false);setActive(true);setMessage('Đã tải thế cờ FEN.');setShowFen(false);}catch{setMessage('FEN không hợp lệ.');}};
+  const downloadPgn=()=>{const blob=new Blob([pgn],{type:'application/x-chess-pgn'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='chess-master-ai.pgn';a.click();URL.revokeObjectURL(url);};
+
+  const activeLesson=CHESS_LESSONS[selectedLesson];
+  const appName="Bách's Chess";
+  return <div className={`${dark?'app dark':'app'} ${screen==='game'?'screen-game':''}`}>
+    <aside className="sidebar">
+      <button className="brand brand-button" type="button" onClick={()=>setScreen('home')}>
+        <div className="brand-icon">♞</div>
+        <div><b>BÁCH'S CHESS</b><span>FROM CHESS MASTER</span></div>
+      </button>
+      <nav>
+        <div className="nav-label">MENU</div>
+        <button className={`nav ${screen==='home'?'active':''}`} onClick={()=>setScreen('home')}>⌂ <span>Trang chủ</span></button>
+        <button className={`nav ${screen==='setup'||screen==='game'?'active':''}`} onClick={()=>setScreen('setup')}>♟ <span>Chơi với Bot</span></button>
+        <button className={`nav ${screen==='lessons'?'active':''}`} onClick={()=>setScreen('lessons')}>♜ <span>Bài học cờ vua</span></button>
+        <button className="nav" onClick={goToGameAnalysis}>⌁ <span>Phân tích ván cờ</span></button>
+      </nav>
+      <div className="sidebar-bottom">
+        <div className="engine-status"><i className={ready?'online':''}/><div><b>Stockfish Engine</b><small>{ready?'Sẵn sàng phân tích':'Đang khởi tạo engine'}</small></div></div>
+        <button className="nav" onClick={()=>setShowSettings(true)}>⚙ <span>Cài đặt</span></button>
+        <button className="nav" onClick={()=>setDark(!dark)}>{dark?'☀':'☾'} <span>{dark?'Chế độ sáng':'Chế độ tối'}</span></button>
+      </div>
+    </aside>
+    <main className={`main ${screen==='game'?'main-game-screen':''}`}>
+      <header className="topbar brand-topbar">
+        <div className="brand-lockup">
+          <div className="brand-emblem">♞</div>
+          <div><div className="eyebrow">BÁCH'S CHESS <span className="from-master">· FROM CHESS MASTER</span></div>
+            <h1>{screen==='home'?appName:screen==='setup'?'Thiết lập ván đấu':screen==='lessons'?'Chess Academy':'Ván đấu với Stockfish'}</h1>
+          </div>
+        </div>
+        <div className="top-actions">
+          <button className="top-credit" type="button" onClick={()=>setShowCredits(true)}>Made by <strong>Phạm Gia Bách</strong></button>
+          <span className="live-pill"><i/> ENGINE {ready?'READY':'LOADING'}</span>
+          <button className="icon-btn" onClick={()=>setShowSettings(true)} title="Cài đặt">⚙</button>
+          {screen==='game'
+            ? <><button className="secondary" onClick={()=>setScreen('home')}>⌂ Trang chủ</button><button className="primary small" onClick={()=>setScreen('setup')}>＋ Ván mới</button></>
+            : <button className="primary small" onClick={()=>setScreen('setup')}>♟ Chơi ngay</button>}
+        </div>
+      </header>
+
+      {screen==='home'&&<section className="home-screen">
+        <div className="home-hero">
+          <div className="hero-copy">
+            <div className="hero-kicker"><span className="hero-kicker-dot"/> CHESS TRAINING · PLAY · IMPROVE</div>
+            <div className="hero-wordmark">Bách's <em>Chess</em></div>
+            <div className="hero-from">FROM CHESS MASTER</div>
+            <h2>Xuất phát hơi ngu,<br/><span>biến thành thiên tài.</span></h2>
+            <p>Mỗi ván cờ là một bài học. Chơi với Stockfish, hiểu từng nước đi và tiến bộ theo nhịp của bạn.</p>
+            <div className="hero-actions"><button className="primary hero-primary" onClick={()=>setScreen('setup')}>Bắt đầu chơi <span>→</span></button><button className="secondary hero-secondary" onClick={()=>setScreen('lessons')}>Khám phá bài học</button></div>
+          </div>
+          <div className="hero-art" aria-hidden="true">
+            <div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/>
+            <div className="hero-piece">♞</div><div className="hero-glow"/>
+            <div className="hero-art-caption"><span>01 / THINK</span><b>PLAY SMARTER</b></div>
+          </div>
+        </div>
+        <div className="home-section-heading"><div><div className="eyebrow">CHỌN HÀNH TRÌNH</div><h2>Bắt đầu theo cách của bạn</h2></div><span>Không cần tài khoản · Chơi ngay trên trình duyệt</span></div>
+        <div className="home-feature-grid">
+          <button className="home-feature-card feature-play" onClick={()=>setScreen('setup')}><div className="feature-icon">♟</div><span className="feature-tag">PLAY</span><h3>Chơi với Bot</h3><p>Chọn thời gian và Elo Stockfish phù hợp với trình độ.</p><strong>Bắt đầu trận đấu <span>↗</span></strong></button>
+          <button className="home-feature-card feature-learn" onClick={()=>setScreen('lessons')}><div className="feature-icon">♜</div><span className="feature-tag">LEARN</span><h3>Học cờ vua</h3><p>Bài học tương tác: đi quân, kiểm soát trung tâm và chiếu hết.</p><strong>Vào Chess Academy <span>↗</span></strong></button>
+          <button className="home-feature-card feature-review" onClick={goToGameAnalysis}><div className="feature-icon">⌁</div><span className="feature-tag">REVIEW</span><h3>Phân tích ván cờ</h3><p>Xem lại nước đi, đánh giá Stockfish và các phương án thay thế.</p><strong>Mở phân tích <span>↗</span></strong></button>
+        </div>
+        <div className="home-bottom-grid">
+          <div className="home-progress-card"><div><div className="eyebrow">TIẾN ĐỘ HỌC TẬP</div><h3>Chess Academy</h3><p>Tiến độ được lưu trên thiết bị này.</p></div><div className="lesson-progress-number">{completedLessons.length}<small>/{CHESS_LESSONS.length} bài</small></div><div className="lesson-progress-track"><span style={{width:`${completedLessons.length/CHESS_LESSONS.length*100}%`}}/></div><button className="text-action" onClick={()=>setScreen('lessons')}>Tiếp tục học <span>→</span></button></div>
+          <div className="home-engine-card"><div className="engine-orb">✦</div><div><div className="eyebrow">ENGINE STATUS</div><h3>{ready?'Stockfish đã sẵn sàng':'Đang tải Stockfish'}</h3><p>Phân tích và tìm nước đi trực tiếp bằng engine trong trình duyệt.</p></div><span className={`engine-pill ${ready?'ready':''}`}>{ready?'READY':'LOADING'}</span></div>
+        </div>
+        <div className="home-signoff">Made by <strong>Phạm Gia Bách</strong> <span>·</span> Bách's Chess — From Chess Master</div>
+      </section>}
+
+      {screen==='setup'&&<section className="setup-page">
+        <div className="setup-intro"><div className="eyebrow">NEW MATCH · VS COMPUTER</div><h2>Thiết lập trận đấu</h2><p>Chọn thời gian, sức mạnh của Bot và màu quân. Sau đó bàn cờ sẽ mở ở chế độ toàn màn hình chơi.</p></div>
+        <div className="setup-step-grid">
+          <section className="setup-step-card"><div className="step-heading"><span>01</span><div><h3>Chọn thời gian</h3><p>Thời gian cho mỗi bên</p></div></div><div className="time-choice-grid">{times.map(t=><button key={t.value} className={setupMinutes===t.value?'choice-selected':''} onClick={()=>setSetupMinutes(t.value)}><strong>{t.value===0?'∞':t.value}</strong><small>{t.value===0?'Không giới hạn':'phút'}</small></button>)}</div></section>
+          <section className="setup-step-card"><div className="step-heading"><span>02</span><div><h3>Chọn Elo Bot</h3><p>Điều chỉnh sức mạnh Stockfish</p></div></div><div className="elo-choice-grid">{BOT_ELO_CHOICES.map((elo,i)=><button key={elo} className={setupElo===elo?'choice-selected':''} onClick={()=>setSetupElo(elo)}><strong>{elo}</strong><small>{['Khởi đầu','Dễ','Cơ bản','Trung cấp','Khá','Nâng cao','Chuyên gia','Thử thách'][i]}</small></button>)}</div><div className="elo-note">Elo giới hạn được gửi qua UCI_LimitStrength và UCI_Elo của Stockfish.</div></section>
+        </div>
+        <section className="setup-bottom-card"><div className="setup-side-picker"><div><b>Chọn màu quân</b><small>Bạn muốn đi trước hay sau?</small></div><div className="segmented"><button className={setupSide==='white'?'selected':''} onClick={()=>setSetupSide('white')}>♔ Trắng</button><button className={setupSide==='black'?'selected':''} onClick={()=>setSetupSide('black')}>♚ Đen</button></div></div><div className="setup-summary"><span>THỜI GIAN <b>{setupMinutes===0?'Không giới hạn':`${setupMinutes} phút`}</b></span><span>ĐỐI THỦ <b>Stockfish · {setupElo} Elo</b></span></div><button className="primary setup-start-button" onClick={startConfiguredGame}>Vào bàn cờ <span>→</span></button></section>
+        <button className="back-link" onClick={()=>setScreen('home')}>← Quay lại trang chủ</button>
+      </section>}
+
+      {screen==='lessons'&&<section className="academy-page">
+        <div className="academy-hero"><div><div className="eyebrow">BÁCH'S CHESS ACADEMY</div><h2>Học bằng cách <em>tự tay đi quân.</em></h2><p>Chọn một bài học, đọc mục tiêu rồi kéo quân đúng ô đích. Tiến độ hoàn thành được lưu trên trình duyệt.</p></div><div className="academy-progress-badge"><strong>{completedLessons.length}/{CHESS_LESSONS.length}</strong><span>bài hoàn thành</span></div></div>
+        <div className="academy-layout">
+          <aside className="lesson-list-panel"><div className="lesson-list-heading"><b>GIÁO TRÌNH NHẬP MÔN</b><span>{Math.round(completedLessons.length/CHESS_LESSONS.length*100)}%</span></div>
+            {CHESS_LESSONS.map((lesson,i)=><button key={lesson.id} className={`lesson-list-item ${selectedLesson===i?'selected':''}`} onClick={()=>openLesson(i)}><span className="lesson-number">{completedLessons.includes(lesson.id)?'✓':String(i+1).padStart(2,'0')}</span><span><b>{lesson.title}</b><small>{lesson.level} · {lesson.duration}</small></span><span className="lesson-arrow">›</span></button>)}
+          </aside>
+          <div className="lesson-workspace"><section className="lesson-instructions"><div className="lesson-badges"><span>{activeLesson.level}</span><span>{activeLesson.duration}</span></div><h3>{activeLesson.title}</h3><p>{activeLesson.description}</p><div className="lesson-goal"><b>NHIỆM VỤ</b><span>{activeLesson.instruction}</span></div><div className={`lesson-feedback ${lessonSolved?'solved':''}`}><span>{lessonSolved?'✓':'✦'}</span>{lessonMessage}</div>{lessonSolved&&<div className="lesson-theory"><b>Ghi nhớ</b><p>{activeLesson.theory}</p></div>}<div className="lesson-actions"><button className="secondary" onClick={resetLesson}>↻ Làm lại</button><button className="primary" onClick={()=>openLesson((selectedLesson+1)%CHESS_LESSONS.length)} disabled={!lessonSolved}>Bài tiếp theo →</button></div></section>
+            <section className="lesson-board-panel"><div className="lesson-board-head"><div><b>THỰC HÀNH</b><small>Kéo quân đến ô đích</small></div><span className={lessonSolved?'lesson-state done':'lesson-state'}>{lessonSolved?'COMPLETED':'YOUR MOVE'}</span></div><div className="lesson-board"><Chessboard options={{position:lessonFen,boardOrientation:'white',onPieceDrop:onLessonPieceDrop,allowDragging:!lessonSolved,animationDurationInMs:180,showNotation:true,darkSquareStyle:{backgroundColor:'#77966d'},lightSquareStyle:{backgroundColor:'#ebecd0'},boardStyle:{borderRadius:'8px',boxShadow:'0 12px 34px rgba(0,0,0,.13)'}}}/></div><div className="lesson-board-foot"><span>♔ Trắng đi</span><span>{lessonSolved?'Nước đi chính xác':'Bàn cờ tương tác'}</span></div></section>
+          </div>
+        </div>
+        <div className="academy-bottom-note">Bài học đầu tiên tập trung vào luật đi quân và chiến thuật cơ bản. Các cấp học nâng cao sẽ được bổ sung thành từng chương riêng.</div>
+      </section>}
+
+      {screen==='game'&&<>
+        {showFen&&<div className="fen-panel"><input value={fenInput} onChange={e=>setFenInput(e.target.value)} placeholder="Dán chuỗi FEN vào đây…"/><button className="primary" onClick={importFen}>Tải FEN</button></div>}
+        <div className="game-top-strip"><button className="back-link" onClick={()=>setScreen('setup')}>← Đổi thời gian / Elo</button><div className="game-top-badges"><span>STOCKFISH BOT</span><b>{targetElo} ELO</b><span>{minutes===0?'Không giới hạn':`${minutes} phút`}</span></div></div>
+        <div className="workspace game-workspace"><section className="play-area"><div className="game-meta"><div className="player-card"><div className="avatar bot">♞</div><div><b>Stockfish Bot</b><small>{targetElo} Elo · {levels[level-1]}</small></div><span className="rating">AI</span></div><div className="game-state"><span className="state-dot"/>{status}</div></div>
+          <div className="board-wrap"><div className="clock-row"><div className={`clock ${game.turn()==='b'&&!review?'running':''}`}><span>♚ ĐEN</span><b>{minutes?clock(remaining.black):'∞'}</b></div><span className="board-coord">BÁCH'S CHESS</span></div><div className="board"><Chessboard options={{position:shownFen,boardOrientation,onPieceDrop,allowDragging:!review&&active&&!thinking&&!gameOver,animationDurationInMs:180,showNotation,squareStyles:boardSquareStyles,arrows:bestMoveArrow,boardStyle:{borderRadius:'7px',boxShadow:'0 14px 40px rgba(0,0,0,.18)'},darkSquareStyle:{backgroundColor:boardTheme==='classic'?'#77966d':boardTheme==='blue'?'#5f7f9b':boardTheme==='walnut'?'#9a6848':boardTheme==='mono'?'#777':'#6d8f83'},lightSquareStyle:{backgroundColor:boardTheme==='classic'?'#ebecd0':boardTheme==='blue'?'#e6edf2':boardTheme==='walnut'?'#ead8bd':boardTheme==='mono'?'#e8e8e8':'#dcebe4'}}}/></div><div className="clock-row bottom"><div className={`clock ${game.turn()==='w'&&!review?'running':''}`}><span>♔ TRẮNG · BẠN</span><b>{minutes?clock(remaining.white):'∞'}</b></div><span className="board-coord">{game.isCheck()?'CHECK':'YOUR MOVE'}</span></div></div>
+          <div className="board-actions"><button className="secondary" onClick={()=>setFlipped(v=>!v)}>⇅ Xoay bàn cờ</button><button className="secondary" onClick={()=>setShowNotation(v=>!v)}>{showNotation?'Ẩn tọa độ':'Hiện tọa độ'}</button><button className="secondary" onClick={askHint} disabled={!active||thinking||gameOver}>✦ Hint</button><button className="secondary" onClick={downloadPgn}>⇩ Export PGN</button><button className="secondary" onClick={()=>{setActive(false);setMessage('Bạn đã xin thua.');playSound('end');}}>⚑ Resign</button><button className="secondary" onClick={()=>setMessage('Đề nghị hòa đã được ghi nhận (chế độ Bot đơn máy không có đối thủ để chấp thuận).')}>＝ Draw</button></div>
+          {hint&&<div className="hint-box"><b>Gợi ý từ Stockfish</b><span>{hint}</span><small>Nước đi tốt nhất do engine đề xuất ở thế cờ hiện tại.</small></div>}{variations.length>0&&<div className="variation-panel"><div className="variation-title">Các phương án Stockfish · MultiPV {variations.length}</div>{variations.map(v=><div className="variation-row" key={v.multipv}><b>#{v.multipv}</b><strong>{v.pv.split(' ').slice(0,7).join(' ')||'—'}</strong><span>{v.mate!==null?`M${v.mate}`:`${((v.cp||0)/100).toFixed(2)}`}</span></div>)}</div>}
+          <div className="status-line">{message}</div>
+        </section>
+        <aside className="right-panel"><div className="panel-head"><div><div className="eyebrow">MATCH CONTROL</div><h2>Trận đấu hiện tại</h2></div><span className="panel-number">01</span></div>
+          <div className="opponent-summary"><div className="opponent-avatar">♞</div><div><b>Stockfish</b><small>Đối thủ máy · {targetElo} Elo</small></div><span className="rating">AI</span></div>
+          <div className="match-info-grid"><div><small>THỜI GIAN</small><b>{minutes===0?'∞':`${minutes} phút`}</b></div><div><small>MÀU QUÂN</small><b>{playerSide==='white'?'Trắng':'Đen'}</b></div></div>
+          <button className="secondary full setup-again" onClick={()=>setScreen('setup')}>Thiết lập trận mới</button>
+          <div className="position-card"><div className="position-card-head"><b>Đánh giá thế cờ</b><span>HEURISTIC</span></div><div className="position-metrics"><div><small>Vật chất</small><b>{positionMetrics.material>0?'+':''}{positionMetrics.material.toFixed(1)}</b></div><div><small>Kiểm soát trung tâm</small><b>{positionMetrics.center>0?'+':''}{positionMetrics.center}/4</b></div><div><small>Hoạt động quân</small><b>{positionMetrics.activity>0?'+':''}{positionMetrics.activity}</b></div></div><small className="position-note">Ước lượng từ vật chất và ô bị khống chế; không thay thế đánh giá Stockfish.</small></div>
+          <div className="divider"/><div className="tabs"><button className={tab==='moves'?'tab active-tab':''} onClick={()=>setTab('moves')}>Nước đi</button><button className={tab==='analysis'?'tab active-tab':''} onClick={()=>setTab('analysis')}>Phân tích</button></div>
+          {tab==='moves'?<><div className="move-list">{movePairs.length?movePairs.map((pair,i)=><div className="move-row" key={i}><span className="move-no">{i+1}.</span><button onClick={()=>goReview(i*2+1)} className={review&&reviewIndex===i*2+1?'chosen':''}>{pair[0]}</button><button onClick={()=>goReview(i*2+2)} className={review&&reviewIndex===i*2+2?'chosen':''}>{pair[1]}</button></div>):<div className="empty">Các nước đi sẽ xuất hiện tại đây.</div>}</div><div className="review-controls"><button onClick={()=>goReview(0)} title="Đầu ván">|◀</button><button onClick={()=>goReview(reviewIndex-1)} title="Nước trước">◀</button><button onClick={()=>goReview(reviewIndex+1)} title="Nước tiếp">▶</button><button onClick={()=>goReview(history.length)} title="Cuối ván">▶|</button></div><button className="secondary full" onClick={()=>{setReview(false);setMessage('Trở lại ván đấu hiện tại.');}}>↩ Trở lại ván đấu</button></>:<><button className="primary full" onClick={analyzeGame} disabled={analyzing||!history.length}>{analyzing?`◌ Đang phân tích ${analysisProgress.done}/${analysisProgress.total}…`:'⌁ Analyze Game'}</button>{analyzing&&<div className="analysis-progress"><div><span style={{width:`${analysisProgress.total?analysisProgress.done/analysisProgress.total*100:0}%`}}/></div><small>{analysisProgress.done} / {analysisProgress.total} nước đã xử lý · Stockfish chạy nền</small></div>}{analysis.length>0?<><div className="accuracy-grid"><div><small>WHITE ACCURACY</small><b>{accuracyFromLoss(whiteLoss)}%</b></div><div><small>BLACK ACCURACY</small><b>{accuracyFromLoss(blackLoss)}%</b></div></div><div className="stats-list">{(['Best','Excellent','Good','Inaccuracy','Mistake','Blunder','Missed Win'] as Mark[]).map(m=><div key={m}><span className={`mark-dot ${m.toLowerCase()}`}/>{m}<b>{counts('white',m)+counts('black',m)}</b></div>)}</div><div className="chart-box"><b>Evaluation graph</b><ResponsiveContainer width="100%" height={170}><LineChart data={evalPoints}><CartesianGrid strokeDasharray="3 3" stroke="#34423b"/><XAxis dataKey="move" tick={{fontSize:10,fill:'#9aa69e'}}/><YAxis domain={[-600,600]} tick={{fontSize:10,fill:'#9aa69e'}}/><Tooltip formatter={(v:any)=>[`${v} cp`,'Đánh giá']}/><Line type="monotone" dataKey="cp" stroke="#8cc47b" strokeWidth={2} dot={{r:3}} activeDot={{r:5,onClick:(_:any,p:any)=>goReview(p.index)}}/>{evalPoints.filter(p=>p.mark==='Mistake'||p.mark==='Blunder').map((p,i)=><ReferenceDot key={i} x={p.move} y={p.cp} r={5} fill="#e46b5e" stroke="none"/>)}</LineChart></ResponsiveContainer><small>Centipawn · Giá trị dương nghiêng về Trắng · Accuracy dùng hàm mũ exp(-loss/180), không phải công thức Chess.com.</small></div><div className="analysis-moves">{analysis.map((p,i)=><button key={i} onClick={()=>goReview(i+1)}><span>{i+1}. {p.san}</span><b className={`mark-text ${p.mark?.toLowerCase()}`}>{p.mark}</b></button>)}</div>{selectedAnalysis&&<div className="analysis-detail"><div className="detail-heading">{selectedAnalysis.san} · {selectedAnalysis.mark}</div><p>{explanation}</p><div><span>Nước tốt nhất:</span> <b>{selectedAnalysis.best||'—'}</b></div><div><span>Độ hụt đánh giá:</span> <b>{Math.round(selectedAnalysis.loss||0)} cp</b></div>{selectedAnalysis.variations?.slice(0,3).map(v=><small key={v.multipv}>PV {v.multipv}: {v.pv.split(' ').slice(0,8).join(' ')}</small>)}</div>}</>:<div className="empty">Chơi một ván cờ, sau đó nhấn Analyze Game để phân tích bằng Stockfish.</div>}</>}
+        </aside></div>
+      </>}
+
+      <footer className="site-footer">
+        <div className="footer-meta">BÁCH'S CHESS <span>•</span> FROM CHESS MASTER <span>•</span> {history.length} plies</div>
+        <div className="footer-credit">Made by <button type="button" onClick={()=>setShowCredits(true)} aria-label="Xem thông tin tác giả Phạm Gia Bách">Phạm Gia Bách</button></div>
+      </footer>
+      {showSettings&&<div className="credits-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowSettings(false);}}>
+        <section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+          <button className="credits-close" type="button" onClick={()=>setShowSettings(false)} aria-label="Đóng">×</button>
+          <div className="eyebrow">PREMIUM CONFIGURATION</div><h2 id="settings-title">Cài đặt Bách's Chess</h2>
+          <div className="settings-section"><h3>Stockfish Engine</h3><label>Chế độ phân tích</label><select value={engineMode} onChange={e=>setEngineMode(e.target.value as EngineMode)}><option value="quick">Quick · 220 ms / depth 10</option><option value="standard">Standard · 450 ms / depth 14</option><option value="deep">Deep · 900 ms / depth 18</option><option value="maximum">Maximum · 1600 ms / depth 22</option></select><label>MultiPV · số phương án</label><select value={multiPV} onChange={e=>setMultiPV(Number(e.target.value))}>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n} phương án</option>)}</select><label>Hash memory: {engineHash} MB</label><input type="range" min="16" max="256" step="16" value={engineHash} onChange={e=>setEngineHash(Number(e.target.value))}/><label>Threads: 1 · Stockfish NNUE single-thread</label><label className="setting-check"><input type="checkbox" checked={limitStrength} onChange={e=>setLimitStrength(e.target.checked)}/> Giới hạn sức mạnh theo Elo</label><label>Elo mục tiêu: {targetElo}</label><input type="range" min="1320" max="2800" step="20" value={targetElo} onChange={e=>setTargetElo(Number(e.target.value))}/><label>Move Overhead: {moveOverhead} ms</label><input type="range" min="0" max="150" step="5" value={moveOverhead} onChange={e=>setMoveOverhead(Number(e.target.value))}/></div>
+          <div className="settings-section"><h3>Bàn cờ</h3><label>Màu bàn cờ</label><select value={boardTheme} onChange={e=>setBoardTheme(e.target.value)}><option value="classic">Classic Green</option><option value="blue">Tournament Blue</option><option value="walnut">Walnut</option><option value="mono">Monochrome</option><option value="mint">Mint</option></select></div>
+          <div className="settings-section"><h3>Âm thanh</h3><label className="setting-check"><input type="checkbox" checked={soundOn} onChange={e=>setSoundOn(e.target.checked)}/> Bật âm thanh</label><label>Âm lượng: {soundVolume}%</label><input type="range" min="0" max="100" value={soundVolume} onChange={e=>setSoundVolume(Number(e.target.value))}/><label className="setting-check"><input type="checkbox" checked={soundMoves} onChange={e=>setSoundMoves(e.target.checked)}/> Âm thanh nước đi</label><label className="setting-check"><input type="checkbox" checked={soundAlerts} onChange={e=>setSoundAlerts(e.target.checked)}/> Âm thanh cảnh báo / bắt quân / chiếu</label><button className="secondary" onClick={()=>playSound('move')}>▶ Nghe thử</button></div>
+          <button className="primary full" onClick={()=>setShowSettings(false)}>Lưu cài đặt</button>
+        </section>
+      </div>}
+      {showCredits&&<div className="credits-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowCredits(false);}}>
+        <section className="credits-dialog" role="dialog" aria-modal="true" aria-labelledby="credits-title">
+          <button className="credits-close" type="button" onClick={()=>setShowCredits(false)} aria-label="Đóng">×</button>
+          <div className="credits-mark">♞</div>
+          <div className="eyebrow">ABOUT / CREDITS</div>
+          <h2 id="credits-title">Bách's Chess</h2>
+          <dl><div><dt>Product</dt><dd>Bách's Chess</dd></div><div><dt>From</dt><dd>Chess Master</dd></div><div><dt>Developer</dt><dd>Phạm Gia Bách</dd></div><div><dt>Made by</dt><dd>Phạm Gia Bách</dd></div></dl>
+          <p className="credits-signature">Made by <strong>Phạm Gia Bách</strong></p>
+        </section>
+      </div>}
+    </main>
+  </div>;
+}
