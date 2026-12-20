@@ -45,8 +45,7 @@ const BOT_PROFILES:BotProfile[]=[
 function getInitialBotProfileId(){
   const saved=localStorage.getItem('cmai-bot-profile');
   if(saved&&BOT_PROFILES.some(p=>p.id===saved))return saved;
-  const oldElo=Number(localStorage.getItem('cmai-setup-elo')||'700');
-  return BOT_PROFILES.reduce((best,p)=>Math.abs(p.elo-oldElo)<Math.abs(best.elo-oldElo)?p:best,BOT_PROFILES[0]).id;
+  return 'nguyen-minh-khoi';
 }
 function botThinkingTime(profile:BotProfile,minutes:number){
   const factor=minutes===0?1.1:minutes<=1?.48:minutes<=3?.68:minutes<=5?.82:minutes<=10?1:minutes<=15?1.15:1.35;
@@ -58,7 +57,7 @@ function chooseBotUci(position:Chess,result:SearchResult,profile:BotProfile){
   const toUci=(move:{from:string;to:string;promotion?:string})=>move.from+move.to+(move.promotion||'');
   const legalSet=new Set(legal.map(toUci));
   if(Math.random()<profile.randomLegalChance)return toUci(legal[Math.floor(Math.random()*legal.length)]);
-  const candidates=Array.from(new Set((result.variations||[]).map(v=>v.pv.trim().split(/\\s+/)[0]).filter(u=>legalSet.has(u))));
+  const candidates=Array.from(new Set((result.variations||[]).map(v=>v.pv.trim().split(/\s+/)[0]).filter(u=>legalSet.has(u))));
   if(result.bestmove&&legalSet.has(result.bestmove)&&!candidates.includes(result.bestmove))candidates.unshift(result.bestmove);
   if(!candidates.length)return result.bestmove&&legalSet.has(result.bestmove)?result.bestmove:toUci(legal[0]);
   const weights=candidates.map((_,i)=>profile.rankWeights[i]??0);
