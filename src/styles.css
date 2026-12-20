@@ -501,3 +501,67 @@
 .dark .game-review-voice-actions button,.dark .analysis-speech-actions button{border-color:#4a6546;background:#2b402d;color:#cce2c2}
 .dark .game-review-voice-actions button.stop{border-color:#694744;background:#3a2827;color:#e4b7ae}
 @media(max-width:600px){.review-voice-options{grid-template-columns:1fr}.review-voice-options article{align-items:flex-start;flex-direction:column}.review-voice-options article button{width:100%}.game-review-voice-heading{align-items:flex-start;flex-direction:column}.game-review-voice-heading>span{max-width:100%;text-align:left}}
+
+/* Post-game scorecard inspired by the supplied Chess.com review reference */
+.chesscom-review-dialog{width:min(1480px,96vw);max-height:94vh;overflow:auto;padding:22px 26px 17px;border:1px solid #4b4943;border-radius:15px;background:#252522;color:#f5f4ef;box-shadow:0 28px 100px rgba(0,0,0,.72)}
+.chesscom-review-dialog .game-review-close{top:12px;right:16px;z-index:2;color:#c9c7bf;font-size:29px}
+.review-dialog-titlebar{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 34px 12px 2px}
+.review-dialog-titlebar .eyebrow{color:#9f9c91;font-size:8px;font-weight:900;letter-spacing:1.7px}
+.review-dialog-titlebar h2{margin:6px 0 3px;color:#f4f1e8;font:800 23px Manrope,sans-serif}
+.review-dialog-titlebar .game-review-result{margin:0;color:#a8a69d;font-size:10px}
+.review-result-pill{flex:none;padding:8px 12px;border:1px solid #70684d;border-radius:6px;background:#3b3524;color:#e4c978;font-size:8px;font-weight:900;letter-spacing:1.1px}
+.chesscom-review-dialog .game-review-progress{height:5px;margin:3px 0 14px;background:#45443e}
+.chesscom-review-dialog .game-review-progress span{background:#94c65e}
+.chesscom-review-layout{display:grid;grid-template-columns:minmax(340px,.88fr) minmax(450px,1.12fr);gap:18px;align-items:stretch;min-height:570px}
+.review-board-column{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:5px 3px}
+.review-board-player{display:flex;align-items:center;gap:11px;min-height:58px;padding:8px 12px;border:1px solid #494840;border-radius:8px;background:#2d2c28}
+.review-board-player>span:nth-child(2){display:grid;gap:3px;min-width:0;flex:1}
+.review-board-player b{overflow:hidden;color:#f0eee7;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.review-board-player small{overflow:hidden;color:#a9a69d;font-size:8px;text-overflow:ellipsis;white-space:nowrap}
+.review-board-player em{color:#c9c4b2;font-size:8px;font-style:normal;font-weight:900;letter-spacing:1px}
+.review-player-piece{display:grid;place-items:center;width:38px;height:38px;flex:none;border-radius:7px;font-size:27px}
+.review-player-piece.dark-piece{background:#46443d;color:#ddd9cd}
+.review-player-piece.light-piece{background:#efeee8;color:#55534b}
+.review-board-frame{width:100%;max-width:620px;margin:11px auto}
+.review-board-frame>div{width:100%!important}
+.review-rating-mini{display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 12px;border:1px solid #4e4a3d;border-radius:7px;background:#302e27}
+.review-rating-mini span{color:#a8a28f;font-size:7px;font-weight:900;letter-spacing:1px}
+.review-rating-mini b{color:#f3e8bd;font-size:15px}
+.review-rating-mini strong{margin-left:auto;font-size:10px}
+.review-score-column{display:flex;flex-direction:column;min-width:0;padding:14px 16px 12px;border:1px solid #47463f;border-radius:10px;background:#2b2a27}
+.review-score-section-title{display:flex;align-items:center;justify-content:center;gap:10px;margin:1px 0 12px;color:#f4f1e9}
+.review-score-section-title b{font-size:17px;font-weight:800}
+.review-crown{color:#e5c85f;font-size:26px;line-height:1}
+.review-score-table{display:grid;grid-template-columns:minmax(0,1fr) 64px 54px 64px;align-items:center}
+.review-score-head{display:grid;grid-column:1/-1;grid-template-columns:minmax(0,1fr) 64px 54px 64px;align-items:end;gap:0;padding:0 0 11px;border-bottom:1px solid #4c4a43}
+.review-score-head b{text-align:center;color:#e9e7e0;font-size:10px;font-weight:800}
+.review-accuracy-row{display:grid;grid-column:1/-1;grid-template-columns:minmax(0,1fr) 64px 54px 64px;align-items:center;gap:0;min-height:76px;border-bottom:1px solid #4c4a43}
+.review-accuracy-row strong{color:#f1efe7;font-size:13px;font-weight:800}
+.review-accuracy-row>b{justify-self:center;min-width:58px;padding:10px 4px;border-radius:8px;background:#f4f3ee;color:#2e2e2b;font-size:19px;font-weight:900;text-align:center;font-variant-numeric:tabular-nums}
+.review-accuracy-row .accuracy-center-icon{display:grid;place-items:center;width:34px;height:34px;justify-self:center;border-radius:50%;background:#d7d5cc;color:#44443e;font-size:14px;font-weight:900}
+.review-category-row{display:grid;grid-column:1/-1;grid-template-columns:minmax(0,1fr) 64px 54px 64px;align-items:center;gap:0;min-height:63px;border-bottom:1px solid rgba(255,255,255,.055)}
+.review-category-row>strong{color:#f3f1ea;font-size:13px;font-weight:800;line-height:1.3}
+.review-count{justify-self:center;color:#e8e4d7;font-size:19px;font-weight:900;font-variant-numeric:tabular-nums}
+.review-count.brilliant{color:#26c4ab}.review-count.excellent{color:#78a9d1}.review-count.book{color:#d8ae82}.review-count.mistake{color:#eea45c}.review-count.missed{color:#ef756e}.review-count.blunder{color:#e44d43}
+.review-category-icon{display:grid;place-items:center;width:35px;height:35px;justify-self:center;border-radius:50%;font-size:17px;font-weight:900;color:#fff}
+.review-category-icon.brilliant{background:#21b89d}.review-category-icon.excellent{background:#679bc4}.review-category-icon.book{background:#c69c72}.review-category-icon.mistake{background:#e99c51}.review-category-icon.missed{background:#ed706a}.review-category-icon.blunder{background:#e64b40}
+.review-analysis-wait{margin-top:10px;padding:11px;border-radius:7px;background:#34332d;color:#d5cda9;font-size:9px;line-height:1.5;text-align:center}
+.review-extra-summary{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin-top:11px;color:#b5b2a8;font-size:8px}
+.review-extra-summary b{color:#eee8d5;font-size:10px}
+.review-down-chevron{height:28px;margin-top:3px;color:#8d8b84;font-size:29px;font-weight:900;line-height:25px;text-align:center}
+.review-see-game-button{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin:0 0 10px;border:0;border-radius:9px;background:linear-gradient(180deg,#96cf5a,#70ad39);box-shadow:0 2px 0 #507e2a;color:#fff;font-size:15px;font-weight:900;letter-spacing:.2px;cursor:pointer}
+.review-see-game-button:hover{filter:brightness(1.07)}
+.review-voice-compact{margin:0;padding:9px 10px;border-color:#4c4a43;background:#32312c}
+.review-voice-compact .game-review-voice-heading{margin-bottom:7px}
+.review-voice-compact .game-review-voice-heading small{color:#aaa697}
+.review-voice-compact .game-review-voice-heading b{color:#e9e5d8}
+.review-voice-compact .game-review-voice-heading>span{color:#a8a499}
+.review-voice-compact .game-review-voice-actions{gap:5px}
+.review-voice-compact .game-review-voice-actions button{padding:6px 8px;border-color:#625f54;background:#3c3a33;color:#e6dfc9;font-size:7px}
+.review-dialog-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.review-dialog-footer button{padding:9px 12px;border-radius:7px;font-size:9px;font-weight:800;cursor:pointer}
+.review-dialog-footer .secondary{border:1px solid #55534b;background:#302f2a;color:#dedbd2}
+.review-rating-disclaimer{margin:9px 2px 0;color:#88867d;font-size:7px;line-height:1.5}
+@media(max-width:980px){.chesscom-review-layout{grid-template-columns:minmax(270px,.85fr) minmax(360px,1.15fr);gap:10px}.review-score-column{padding:10px}.review-score-table,.review-score-head,.review-accuracy-row,.review-category-row{grid-template-columns:minmax(0,1fr) 52px 45px 52px}.review-score-head{grid-template-columns:minmax(0,1fr) 52px 45px 52px}.review-accuracy-row{grid-template-columns:minmax(0,1fr) 52px 45px 52px}.review-category-row{grid-template-columns:minmax(0,1fr) 52px 45px 52px}}
+@media(max-width:760px){.chesscom-review-dialog{width:96vw;max-height:95vh;padding:16px}.chesscom-review-layout{grid-template-columns:1fr;min-height:0}.review-board-column{max-width:600px;width:100%;margin:0 auto}.review-score-column{min-height:0}.review-dialog-titlebar h2{font-size:19px}.review-score-section-title b{font-size:15px}.review-category-row{min-height:51px}.review-category-row>strong{font-size:11px}.review-count{font-size:16px}.review-category-icon{width:30px;height:30px}.review-accuracy-row{min-height:64px}.review-accuracy-row strong{font-size:11px}.review-accuracy-row>b{min-width:48px;font-size:15px}.review-see-game-button{min-height:46px;font-size:13px}}
+@media(max-width:440px){.review-score-table,.review-score-head,.review-accuracy-row,.review-category-row{grid-template-columns:minmax(0,1fr) 42px 38px 42px}.review-score-head,.review-accuracy-row,.review-category-row{grid-template-columns:minmax(0,1fr) 42px 38px 42px}.review-score-head b{font-size:8px}.review-category-row>strong{font-size:10px}.review-accuracy-row>b{min-width:38px;padding:8px 2px;font-size:13px}.review-category-icon{width:27px;height:27px;font-size:13px}.review-count{font-size:14px}.review-extra-summary{gap:8px;font-size:7px}.review-dialog-footer{justify-content:stretch}.review-dialog-footer button{flex:1}}
