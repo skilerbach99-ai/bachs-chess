@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 
-type ChessComProfile={username:string;url:string;avatar?:string;name?:string;title?:string;location?:string;country?:string;joined?:number;last_online?:number;followers?:number;player_id?:number};
-type ArchiveGame={
+export type ChessComProfile={username:string;url:string;avatar?:string;name?:string;title?:string;location?:string;country?:string;joined?:number;last_online?:number;followers?:number;player_id?:number};
+export type ArchiveGame={
   url:string;pgn?:string;end_time:number;time_control?:string;time_class?:string;rules?:string;rated?:boolean;
   accuracies?:{white?:number;black?:number};eco?:string;
   white:{username:string;rating:number;result:string};
