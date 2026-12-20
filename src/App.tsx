@@ -259,7 +259,7 @@ export default function App(){
 
   const botMove=useCallback(async()=>{
     const g=gameRef.current;
-    if(!active||g.isGameOver()||g.turn()===(playerSide==='white'?'w':'b')||thinking||botError)return;
+    if(!active||g.isGameOver()||review||g.turn()===(playerSide==='white'?'w':'b')||thinking||botError)return;
     setThinking(true);setBotError('');setMessage(ready?'Stockfish đang tính nước đi…':'Đang khởi tạo Stockfish…');
     try{
       const result=await search(g.fen(),depthFor(level),undefined,{...engineOptions,multiPV:1,skill:limitStrength?20:Math.min(20,level*2+3)});
@@ -279,13 +279,13 @@ export default function App(){
       const reason=error instanceof Error?error.message:String(error);
       setBotError(reason);setMessage('Stockfish gặp lỗi: '+reason);
     }finally{setThinking(false);}
-  },[active,playerSide,thinking,botError,search,level,engineOptions,playSound,limitStrength,ready]);
+  },[active,playerSide,thinking,botError,review,search,level,engineOptions,playSound,limitStrength,ready]);
   useEffect(()=>{
-    if(active&&!game.isGameOver()&&game.turn()!==(playerSide==='white'?'w':'b')&&!thinking&&!botError){
+    if(active&&!game.isGameOver()&&!review&&game.turn()!==(playerSide==='white'?'w':'b')&&!thinking&&!botError){
       const id=window.setTimeout(()=>void botMove(),180);
       return()=>window.clearTimeout(id);
     }
-  },[game,active,playerSide,thinking,botError,botMove]);
+  },[game,active,playerSide,thinking,botError,review,botMove]);
 
   const onPieceDrop=useCallback(({sourceSquare,targetSquare}:any)=>{if(!targetSquare)return false;return playMove(sourceSquare as Square,targetSquare as Square,'q');},[playMove]);
   const toggleFullscreen=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{setMessage('Trình duyệt hoặc thiết bị hiện tại không cho phép chế độ toàn màn hình.');}};
