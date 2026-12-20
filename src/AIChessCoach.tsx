@@ -6,7 +6,7 @@ const STORAGE_KEY='bach-ai-coach-history-v1';
 export function saveCoachGameRecord(record:CoachGameRecord){
   try{
     const old=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]') as CoachGameRecord[];
-    const next=[record,...old.filter(x=>x.id!==record.id)].slice(0,60);
+    const next=[record,...old.filter(x=>x.id!==record.id&&!(x.pgn===record.pgn&&x.playerSide===record.playerSide))].slice(0,60);
     localStorage.setItem(STORAGE_KEY,JSON.stringify(next));
   }catch(error){console.warn('Không thể lưu lịch sử AI Coach trên thiết bị này.',error);}
 }
