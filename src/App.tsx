@@ -406,7 +406,7 @@ export default function App(){
         <div className="engine-status"><i className={ready?'online':''}/><div><b>Stockfish 19 Lite</b><small>{ready?'Sẵn sàng phân tích':'Đang khởi tạo engine'}</small></div></div>
         <button className="nav" onClick={()=>setShowSettings(true)}>⚙ <span>Cài đặt</span></button>
         <button className="nav" onClick={()=>setDark(!dark)}>{dark?'☀':'☾'} <span>{dark?'Chế độ sáng':'Chế độ tối'}</span></button>
-        <button className={`nav ${founderMode?'active':''}`} onClick={()=>setFounderMode(v=>!v)}>♛ <span>{founderMode?'Thoát chân dung':'Giới thiệu Grandmaster'}</span></button>
+        <button className={`nav ${founderMode?'active':''}`} onClick={()=>setFounderMode(v=>!v)}>♛ <span>{founderMode?'Thoát chân dung':'Chế độ Đại kiện tướng'}</span></button>
       </div>
     </aside>
     <main className={`main ${screen==='game'?'main-game-screen':''}`}>
@@ -533,7 +533,7 @@ export default function App(){
             <p className="founder-mode-overline">GẶP GỠ CHỦ NHÂN HỆ THỐNG</p>
             <h2 id="founder-mode-title">Phạm Gia <em>Bách</em></h2>
             <div className="founder-mode-title-rule"/>
-            <h3>Grandmaster</h3>
+            <h3>Đại kiện tướng cờ vua</h3>
             <p className="founder-mode-description">Người đứng sau Bách's Chess — nơi niềm đam mê cờ vua gặp gỡ công nghệ, tư duy chiến lược và hành trình chinh phục những nước đi xuất sắc.</p>
             <div className="founder-mode-signature"><span>CHESS · STRATEGY · INSPIRATION</span><b>PHẠM GIA BÁCH</b></div>
             <div className="founder-mode-actions">
