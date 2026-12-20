@@ -113,7 +113,7 @@ export function EndgameTraining({onAnalyze,engineReady,onPracticeWithBot}:{onAna
     const best=engineReport?.bestmove;if(!best||best==='(none)'||engineFen!==fen)return;
     try{
       const g=new Chess(fen),m=g.move({from:best.slice(0,2) as Square,to:best.slice(2,4) as Square,promotion:(best[4]||'q') as 'q'|'r'|'b'|'n'});
-      if(m){setHistory(v=>[...v,{fen,san:m.san}]);setFen(g.fen());setStatus('Đã áp dụng nước mẫu Stockfish: '+m.san+'.');setEngineReport(null);setEngineFen('');setTablebase(null);setShowLine(false);}
+      if(m){setHistory(v=>[...v,{fen,san:m.san}]);setFen(g.fen());setPhase(2);setStatus('Đã áp dụng nước mẫu Stockfish: '+m.san+'. Bây giờ hãy tiếp tục tự thực hành.');setEngineReport(null);setEngineFen('');setTablebase(null);setShowLine(false);}
     }catch{return;}
   };
   const goNextPhase=()=>{
