@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { accountConfigured, checkChessAdmin, consumeAuthCallback, fetchChessProfile, getGuestRating, getStoredSession, recordGuestGame, refreshAccountSession, signInAccount, signOutAccount, signUpAccount, resendSignupConfirmation, submitRatedGame, type ChessProfile, type ChessSession, type RatedGameResult } from './account';
+import { accountConfigured, checkChessAdmin, consumeAuthCallback, fetchChessProfile, getGuestRating, getStoredSession, recordGuestGame, refreshAccountSession, signInAccount, signOutAccount, signUpAccount, resendSignupConfirmation, submitRatedGame, purchaseWalletItem, consumeWalletItem, type ChessProfile, type ChessSession, type RatedGameResult, type WalletItem } from './account';
 
 export function useChessAccount() {
   const [session, setSession] = useState<ChessSession | null>(() => getStoredSession());
@@ -8,6 +8,7 @@ export function useChessAccount() {
   const [guestRating, setGuestRating] = useState(getGuestRating);
   const [accountOpen, setAccountOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [walletBusy, setWalletBusy] = useState(false);
   const [notice, setNotice] = useState('');
 
   const reloadProfile = useCallback(async (active: ChessSession) => {
@@ -76,10 +77,24 @@ export function useChessAccount() {
     finally { setBusy(false); }
   }, [session]);
 
-  const recordGame = useCallback(async (game: RatedGameResult) => {
+  const purchaseItem = useCallback(async (item:WalletItem) => {
+    if(!session) throw new Error('Bạn cần đăng nhập để sử dụng Shop.');
+    setWalletBusy(true);
+    try { const valid=await refreshAccountSession(session); setSession(valid); await purchaseWalletItem(valid,item); const next=await fetchChessProfile(valid); setProfile(next); return next; }
+    finally { setWalletBusy(false); }
+  },[session]);
+
+  const consumeItem = useCallback(async (item:WalletItem) => {
+    if(!session) throw new Error('Bạn cần đăng nhập để sử dụng vật phẩm.');
+    setWalletBusy(true);
+    try { const valid=await refreshAccountSession(session); setSession(valid); const result=await consumeWalletItem(valid,item); const next=await fetchChessProfile(valid); setProfile(next); return {profile:next,result}; }
+    finally { setWalletBusy(false); }
+  },[session]);
+
+  const recordGame = useCallback(async (game: RatedGameResult, matchId:string) => {
     if (session && accountConfigured) {
       const valid = await refreshAccountSession(session); setSession(valid);
-      const ratingResult = await submitRatedGame(valid, game);
+      const ratingResult = await submitRatedGame(valid, game, matchId);
       try { const nextProfile = await fetchChessProfile(valid); setProfile(nextProfile); } catch { /* The Elo RPC is already committed; keep its result visible even if profile refresh is temporarily unavailable. */ }
       return ratingResult;
     }
@@ -88,5 +103,5 @@ export function useChessAccount() {
 
   const rating = profile?.rating ?? guestRating;
   const gamesPlayed = profile?.games_played ?? Number(localStorage.getItem('bachs-chess-guest-games-v1') || 0);
-  return { session, profile, isAdmin, rating, gamesPlayed, accountOpen, setAccountOpen, busy, notice, setNotice, signIn, signUp, resendConfirmation, signOut, recordGame, configured: accountConfigured };
+  return { session, profile, isAdmin, rating, gamesPlayed, accountOpen, setAccountOpen, busy, walletBusy, notice, setNotice, signIn, signUp, resendConfirmation, signOut, recordGame, purchaseItem, consumeItem, configured: accountConfigured };
 }
