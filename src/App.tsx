@@ -372,7 +372,7 @@ export default function App(){
       setGame(replay);gameRef.current=replay;setHistory(plies);historyRef.current=plies;
       setPlayerSide(playerSide);setGameFinished(true);setActive(false);setThinking(false);
       setAnalysis([]);setEvalPoints([]);setAnalyzing(false);setAnalysisProgress({done:0,total:plies.length});
-      setReview(true);setReviewIndex(plies.length);setReviewAutoStarted(true);setShowGameReview(false);setTab('analysis');
+      setReview(false);setReviewIndex(plies.length);setReviewAutoStarted(true);setShowGameReview(false);setTab('analysis');
       setHint('');setVariations([]);setLastRatingResult(null);ratedGameRef.current='';
       setScreen('game');setMessage('Đã nhập PGN từ Chess.com. Nhấn Analyze Game để phân tích bằng Stockfish của Bách’s Chess.');
     }catch(error){
@@ -595,7 +595,7 @@ export default function App(){
           <div className="status-line">{message}</div>
         </section>
         <aside className="right-panel"><div className="panel-head"><div><div className="eyebrow">MATCH CONTROL</div><h2>Trận đấu hiện tại</h2></div><span className="panel-number">01</span></div>
-          <div className="opponent-summary"><div className="opponent-avatar">♞</div><div><b>Stockfish</b><small>Đối thủ máy · {targetElo} Elo</small></div><span className="rating">AI</span></div>
+          <div className="opponent-summary"><div className="opponent-avatar">{externalGame?'♟':'♞'}</div><div><b>{externalGame?'Chess.com · PGN đã nhập':'Stockfish'}</b><small>{externalGame?importedGameLabel:'Đối thủ máy · '+targetElo+' Elo'}</small></div><span className="rating">{externalGame?'PGN':'AI'}</span></div>
           <div className="match-info-grid"><div><small>THỜI GIAN</small><b>{minutes===0?'∞':`${minutes} phút`}</b></div><div><small>MÀU QUÂN</small><b>{playerSide==='white'?'Trắng':'Đen'}</b></div></div>
           <button className="secondary full setup-again" onClick={()=>setScreen('setup')}>Thiết lập trận mới</button>
           <div className="position-card"><div className="position-card-head"><b>Đánh giá thế cờ</b><span>HEURISTIC</span></div><div className="position-metrics"><div><small>Vật chất</small><b>{positionMetrics.material>0?'+':''}{positionMetrics.material.toFixed(1)}</b></div><div><small>Kiểm soát trung tâm</small><b>{positionMetrics.center>0?'+':''}{positionMetrics.center}/4</b></div><div><small>Hoạt động quân</small><b>{positionMetrics.activity>0?'+':''}{positionMetrics.activity}</b></div></div><small className="position-note">Ước lượng từ vật chất và ô bị khống chế; không thay thế đánh giá Stockfish.</small></div>
