@@ -107,7 +107,7 @@ export function AcademyPage(){
 }
 export function OpeningExplorer({onAnalyze}:{onAnalyze?:(fen:string)=>void}){
  const [group,setGroup]=useState(0);const [selected,setSelected]=useState(openingGroups[0].items[0]);const [fen,setFen]=useState(new Chess().fen());const [moves,setMoves]=useState<string[]>([]);
- const load=(item:any)=>{setSelected(item);const g=new Chess();const sans=item.moves.replace(/^\d+\./,'').split(/\s+/);const clean=item.moves.replace(/\d+\./g,'').trim().split(/\s+/);const played:string[]=[];try{clean.forEach(m=>{const mv=g.move(m);if(mv)played.push(mv.san)});}catch{}setFen(g.fen());setMoves(played);};
+ const load=(item:any)=>{setSelected(item);const g=new Chess();const sans=item.moves.replace(/^\d+\./,'').split(/\s+/);const clean:string[]=item.moves.replace(/\d+\./g,'').trim().split(/\s+/);const played:string[]=[];try{clean.forEach(m=>{const mv=g.move(m);if(mv)played.push(mv.san)});}catch{}setFen(g.fen());setMoves(played);};
  const playNext=(san:string)=>{const g=new Chess(fen);try{g.move(san);setFen(g.fen());setMoves(v=>[...v,san]);}catch{}};
  const drop=({sourceSquare,targetSquare}:any)=>{if(!targetSquare)return false;const g=new Chess(fen);try{const m=g.move({from:sourceSquare as Square,to:targetSquare as Square,promotion:'q'});if(!m)return false;setFen(g.fen());setMoves(v=>[...v,m.san]);return true;}catch{return false;}};
  const options=group===0?['1.e4 e5 2.Nf3 Nc6 3.Bc4','1.e4 e5 2.Nf3 Nc6 3.Bb5']:group===1?['1.e4 c5','1.e4 e6 2.d4 d5']:['1.d4 d5 2.c4 e6','1.d4 Nf6 2.c4 g6'];
