@@ -503,16 +503,6 @@ export default function App(){
       setMessage('Đã cộng thêm 5 phút vào đồng hồ của bạn.');
     }catch(e){setMessage(e instanceof Error?e.message:String(e));}
   };
-    const fen=gameRef.current.fen();
-    try{
-      setMessage('Stockfish đang tìm nước đi gợi ý…');
-      const r=await search(fen,Math.max(15,engineConfig.depth+3),Math.max(1300,engineConfig.time*2),{...engineOptions,multiPV:3,skill:20,limitStrength:false,elo:2800});
-      const probe=new Chess(fen),best=r.bestmove;
-      if(!best||best==='(none)'||!probe.move({from:best.slice(0,2) as Square,to:best.slice(2,4) as Square,promotion:(best[4]||'q') as 'q'|'r'|'b'|'n'}))throw new Error('Engine chưa tìm được nước đi hợp lệ.');
-      setHintFen(fen);setHintReport(r);setVariations(r.variations);setHint(best);
-      setMessage('Đã tìm được gợi ý. Quan sát mũi tên xanh, biến chính và đánh giá trước khi quyết định.');
-    }catch(e){setMessage(e instanceof Error?e.message:String(e));}
-  };
   const playSuggestedMove=()=>{
     if(!hint||!hintFen||hintFen!==gameRef.current.fen())return;
     playMove(hint.slice(0,2) as Square,hint.slice(2,4) as Square,hint[4]||'q');
