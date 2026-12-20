@@ -973,7 +973,7 @@ export default function App(){
                 <span><b>{externalGame?'Quân Trắng · Chess.com':'Bạn · Trắng'}</b><small>{externalGame?importedGameLabel:account.profile?.display_name||account.session?.user?.email||'Người chơi'}</small></span>
                 <em>TRẮNG</em>
               </div>
-              {lastRatingResult&&<div className="review-rating-mini"><span>ĐIỂM ELO SAU TRẬN</span><b>{lastRatingResult.new_rating}</b><strong className={lastRatingResult.rating_change>=0?'rating-up':'rating-down'}>{lastRatingResult.rating_change>=0?'+':''}{lastRatingResult.rating_change} Elo</strong></div>}
+              {lastRatingResult&&<div className="review-rating-mini"><span>ĐIỂM ELO SAU TRẬN</span><b>{lastRatingResult.new_rating}</b><strong className={lastRatingResult.rating_change>=0?'rating-up':'rating-down'}>{lastRatingResult.rating_change>=0?'+':''}{lastRatingResult.rating_change} Elo</strong>{lastRatingResult.reward&&<small className="game-wallet-reward">+{new Intl.NumberFormat('vi-VN').format(lastRatingResult.reward)} đ · Thưởng ván đấu</small>}</div>}
             </section>
             <section className="review-score-column">
               <div className="review-score-section-title"><span className="review-crown">♛</span><b>Các kỳ thủ</b></div>
