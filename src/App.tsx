@@ -54,10 +54,10 @@ function useStockfish() {
         if(job.timedOut){job.reject(new Error('Stockfish quá thời gian phản hồi. Engine đã được dừng an toàn.'));return;}
         const byPv=new Map<number,Variation>();
         for(const info of job.lines.filter(x=>x.startsWith('info ')&&x.includes(' score '))){
-          const depth=Number(info.match(/\\bdepth (\\d+)/)?.[1]||0),multipv=Number(info.match(/\\bmultipv (\\d+)/)?.[1]||1),cpMatch=info.match(/\\bscore cp (-?\\d+)/),mateMatch=info.match(/\\bscore mate (-?\\d+)/),nodes=Number(info.match(/\\bnodes (\\d+)/)?.[1]||0),pv=info.match(/\\bpv (.+)$/)?.[1]||'';
+          const depth=Number(info.match(/\bdepth (\d+)/)?.[1]||0),multipv=Number(info.match(/\bmultipv (\d+)/)?.[1]||1),cpMatch=info.match(/\bscore cp (-?\d+)/),mateMatch=info.match(/\bscore mate (-?\d+)/),nodes=Number(info.match(/\bnodes (\d+)/)?.[1]||0),pv=info.match(/\bpv (.+)$/)?.[1]||'';
           byPv.set(multipv,{multipv,cp:cpMatch?Number(cpMatch[1]):null,mate:mateMatch?Number(mateMatch[1]):null,pv,depth,nodes});
         }
-        const variations=[...byPv.values()].sort((a,b)=>a.multipv-b.multipv),best=variations[0],result:SearchResult={bestmove:line.trim().split(/\\s+/)[1]||'(none)',cp:best?.cp??null,mate:best?.mate??null,variations,depth:best?.depth||0,nodes:best?.nodes||0};
+        const variations=[...byPv.values()].sort((a,b)=>a.multipv-b.multipv),best=variations[0],result:SearchResult={bestmove:line.trim().split(/\s+/)[1]||'(none)',cp:best?.cp??null,mate:best?.mate??null,variations,depth:best?.depth||0,nodes:best?.nodes||0};
         cacheRef.current.set(job.cacheKey,result);if(cacheRef.current.size>250){const oldest=cacheRef.current.keys().next().value;if(oldest)cacheRef.current.delete(oldest);}job.resolve(result);
       }
     };
