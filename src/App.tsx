@@ -492,7 +492,7 @@ export default function App(){
                 <p>Hồ sơ này tập hợp thông tin cá nhân, hành trình, những đối thủ lớn được nhắc đến và tinh thần thi đấu mà Bách's Chess muốn truyền tải: kiên trì học hỏi, tính toán sâu và không ngừng hoàn thiện.</p>
                 <div className="gm-profile-signature"><span>CHESS · STRATEGY · INSPIRATION</span><b>PHẠM GIA BÁCH</b></div>
               </div>
-              <figure className="gm-profile-bio-photo"><img src={`${import.meta.env.BASE_URL}bach-thinking.webp`} alt="Hình minh họa Phạm Gia Bách tập trung suy nghĩ trước bàn cờ" loading="lazy"/><figcaption>Khoảnh khắc tập trung tính toán trước một thế cờ.</figcaption></figure>
+              <figure className="gm-profile-bio-photo"><img src={`${import.meta.env.BASE_URL}bach-class.webp`} alt="Ảnh Phạm Gia Bách trong trang phục áo sơ mi trắng" loading="lazy"/><figcaption>Phạm Gia Bách trong một khoảnh khắc đời thường.</figcaption></figure>
             </div>
           </article>
           <article className="gm-profile-panel gm-profile-achievements" id="gm-achievements">
@@ -530,7 +530,7 @@ export default function App(){
           <article className="gm-profile-panel gm-profile-fischer" id="gm-fischer">
             <header className="gm-profile-panel-heading"><span>★</span><div><small>INSPIRATION & LEGACY</small><h3>Cảm hứng từ Bobby Fischer</h3></div></header>
             <div className="gm-profile-fischer-content">
-              <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Bobby_Fischer_1972.jpg/500px-Bobby_Fischer_1972.jpg" alt="Bobby Fischer năm 1972" loading="lazy"/>
+              <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Bobby_Fischer_1972.jpg/500px-Bobby_Fischer_1972.jpg" alt="Bobby Fischer năm 1972" loading="lazy"/><small className="gm-profile-photo-credit">Ảnh: Bert Verhoeff / Nationaal Archief · Wikimedia Commons (CC0).</small>
               <div><h4>Bobby Fischer</h4><p>1943–2008 · Đại kiện tướng cờ vua Hoa Kỳ, nhà vô địch thế giới thứ 11.</p><p>Bobby Fischer thường được nhắc đến như biểu tượng của sự chuẩn bị, tính độc lập trong tư duy và khát vọng cạnh tranh ở đỉnh cao. Trong hồ sơ Bách's Chess, Fischer được dùng như một nguồn cảm hứng và hình mẫu để nói về tinh thần dám nghĩ, dám tính toán và dám theo đuổi mục tiêu.</p><p className="gm-profile-muted">Sự so sánh mang ý nghĩa truyền cảm hứng, không phải xác nhận hai kỳ thủ có cùng thành tích hay thứ hạng.</p></div>
             </div>
           </article>
@@ -547,6 +547,7 @@ export default function App(){
             <header className="gm-profile-panel-heading"><span>▧</span><div><small>PHOTO COLLECTION</small><h3>Bộ sưu tập hình ảnh</h3></div></header>
             <div className="gm-profile-gallery-grid">
               <figure><img src={`${import.meta.env.BASE_URL}bach-grandmaster.webp`} alt="Phạm Gia Bách đội mũ bảo hiểm" loading="lazy"/><figcaption>Chân dung Phạm Gia Bách</figcaption></figure>
+              <figure><img src={`${import.meta.env.BASE_URL}bach-class.webp`} alt="Phạm Gia Bách trong trang phục áo sơ mi trắng" loading="lazy"/><figcaption>Chân dung đời thường</figcaption></figure>
               <figure><img src={`${import.meta.env.BASE_URL}bach-thinking.webp`} alt="Hình minh họa tư thế tập trung suy nghĩ trước bàn cờ" loading="lazy"/><figcaption>Khoảnh khắc tập trung trước bàn cờ</figcaption></figure>
             </div>
           </article>
