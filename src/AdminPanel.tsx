@@ -65,12 +65,19 @@ export function AdminPanel({session,selfUserId}:Props){
   };
   const toggleBan=async()=>{
     if(!selected||selected.user_id===selfUserId)return;
-    if(banReason.trim().length<4){setError('Hãy nhập lý do khóa/mở khóa (ít nhất 4 ký tự).');return;}
+    const shouldBan=!selected.is_banned;
+    const actionReason=banReason.trim()||(shouldBan?'':'Mở khóa theo yêu cầu quản trị viên');
+    if(shouldBan&&actionReason.length<4){setError('Hãy nhập lý do khóa (ít nhất 4 ký tự).');return;}
     setBusy(true);setError('');setNotice('');
     try{
-      const result=await adminSetBan(session,selected.user_id,!selected.is_banned,banReason.trim());
-      setNotice(result.is_banned?'Đã khóa tài khoản '+selected.display_name+'. Các phiên đăng nhập hiện tại sẽ bị thu hồi.':'Đã mở khóa tài khoản '+selected.display_name+'.');
-      setBanReason('');await reload();
+      const result=await adminSetBan(session,selected.user_id,shouldBan,actionReason);
+      if(result.is_banned!==shouldBan)throw new Error('Supabase trả về trạng thái không khớp. Hãy tải lại danh sách và kiểm tra nhật ký.');
+      const [latestUsers,latestAudit]=await Promise.all([fetchAdminUsers(session),fetchAdminAudit(session,100)]);
+      const confirmed=latestUsers.find(user=>user.user_id===selected.user_id);
+      if(!confirmed||confirmed.is_banned!==shouldBan)throw new Error('Chưa xác minh được trạng thái tài khoản sau khi cập nhật. Hãy nhấn Làm mới.');
+      setUsers(latestUsers);setAudit(latestAudit);setSelectedId(selected.user_id);
+      setNotice(shouldBan?'Đã khóa tài khoản '+selected.display_name+'. Các phiên đăng nhập hiện tại đã bị thu hồi.':'Đã mở khóa tài khoản '+selected.display_name+'. Người dùng có thể đăng nhập lại.');
+      setBanReason('');
     }catch(e){setError(e instanceof Error?e.message:'Không thể thay đổi trạng thái tài khoản.');}
     finally{setBusy(false);}
   };
@@ -130,8 +137,8 @@ export function AdminPanel({session,selfUserId}:Props){
               <div className="admin-card-heading"><div><small>ACCESS CONTROL</small><h3>{selected.is_banned?'Mở khóa tài khoản':'Khóa tài khoản'}</h3></div><span>{selected.is_banned?'REVERSIBLE':'REVERSIBLE'}</span></div>
               {selected.user_id===selfUserId?<div className="admin-protected-note">Không thể tự khóa hoặc mở khóa phiên owner-admin đang sử dụng.</div>:<>
                 <p>{selected.is_banned?'Mở lại quyền đăng nhập và sử dụng website cho thành viên này.':'Khóa tài khoản và thu hồi phiên đăng nhập. Người dùng sẽ không thể tiếp tục lưu trận đấu hoặc truy cập dữ liệu riêng.'}</p>
-                <label>Lý do thao tác<textarea value={banReason} onChange={e=>setBanReason(e.target.value)} placeholder="Nhập lý do để lưu vào nhật ký…" maxLength={300}/></label>
-                <button className={selected.is_banned?'admin-action-primary':'admin-action-danger'} disabled={busy||banReason.trim().length<4} onClick={()=>void toggleBan()}>{busy?'Đang xử lý…':selected.is_banned?'Mở khóa thành viên':'Khóa thành viên'}</button>
+                <label>{selected.is_banned?'Lý do mở khóa (không bắt buộc)':'Lý do khóa (bắt buộc)'}<textarea value={banReason} onChange={e=>setBanReason(e.target.value)} placeholder={selected.is_banned?'Có thể để trống; hệ thống sẽ ghi lý do mặc định.':'Nhập lý do khóa để lưu vào nhật ký…'} maxLength={300}/></label>
+                <button className={selected.is_banned?'admin-action-primary':'admin-action-danger'} disabled={busy||(!selected.is_banned&&banReason.trim().length<4)} onClick={()=>void toggleBan()}>{busy?'Đang xử lý…':selected.is_banned?'Mở khóa thành viên':'Khóa thành viên'}</button>
               </>}
             </section>
           </>:<section className="admin-detail-card admin-empty">Chọn một tài khoản để xem thông tin và thao tác.</section>}
