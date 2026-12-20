@@ -129,7 +129,7 @@ function uciLineToSan(fen:string,line:string,maxPlies=12){
   }catch{return '';}
 }
 function classify(loss:number):Mark { if(loss<=12)return 'Best'; if(loss<=35)return 'Excellent'; if(loss<=70)return 'Good'; if(loss<=120)return 'Inaccuracy'; if(loss<=250)return 'Mistake'; return 'Blunder'; }
-function markClass(mark?:Mark){return (mark||'').toLowerCase().replace(/\\s+/g,'-');}
+function markClass(mark?:Mark){return (mark||'').toLowerCase().replace(/\s+/g,'-');}
 function accuracyFromLoss(losses:number[]){ if(!losses.length)return 100; return Math.round(losses.reduce((s,x)=>s+100*Math.exp(-Math.max(0,x)/180),0)/losses.length*10)/10; }
 function getPositionMetrics(position:Chess){
   const values={p:1,n:3,b:3.25,r:5,q:9,k:0};
