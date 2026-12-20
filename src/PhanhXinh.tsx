@@ -91,7 +91,8 @@ export function PhanhXinh({ session, onSignIn, onSignUp }: Props) {
       }
       const answer = typeof payload.answer === 'string' ? payload.answer.trim() : '';
       if (!answer) throw new Error('Phanh Xinh chưa tạo được câu trả lời. Bạn thử gửi lại nhé.');
-      setMessages(current => [...current, { id: makeId(), role: 'assistant', content: answer, createdAt: Date.now() }].slice(-20));
+      const assistantMessage: ChatMessage = { id: makeId(), role: 'assistant', content: answer, createdAt: Date.now() };
+      setMessages(current => [...current, assistantMessage].slice(-20));
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'Không thể kết nối đến Phanh Xinh.';
       setError(message);
