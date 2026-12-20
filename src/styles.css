@@ -463,3 +463,6 @@
 @media(max-width:480px){.endgame-course-detail{padding:13px}.endgame-practice-top{padding:10px}.endgame-practice-top h2{font-size:15px}.endgame-board-controls{display:grid;grid-template-columns:1fr 1fr}.endgame-board-controls button{min-width:0}}
 .dark .endgame-why-grid article{border-color:#405441;background:linear-gradient(145deg,#24372b,#1b2a21)}
 .dark .endgame-why-grid b{color:#d7e6cd}.dark .endgame-why-grid p{color:#a9bba8}
+
+.opening-analyze-button{display:block;margin-top:10px;width:100%;border:1px solid #dce7d8;border-radius:7px;padding:8px 10px;background:#edf5e9;color:#456f43;font-size:8px;font-weight:900;cursor:pointer}
+.dark .opening-analyze-button{border-color:#486344;background:#2a402d;color:#c5e0b7}
