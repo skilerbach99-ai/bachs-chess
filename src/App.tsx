@@ -331,8 +331,8 @@ export default function App(){
     try{
       const [result]=await Promise.all([
         search(g.fen(),profile.depth,thinkMs,{...engineOptions,multiPV:profile.multiPV,skill:profile.skillLevel,limitStrength:profile.useLimitStrength,elo:profile.elo}),
-        new Promise(resolve=>window.setTimeout(resolve,Math.max(300,Math.round(thinkMs*.82))))
-      ]);
+        new Promise<void>(resolve=>window.setTimeout(resolve,Math.max(300,Math.round(thinkMs*.82))))
+      ] as const);
       const uci=chooseBotUci(g,result,profile);
       if(!uci||uci==='(none)')throw new Error('Stockfish không trả về nước đi hợp lệ. Hãy thử lại Bot.');
       const from=uci.slice(0,2) as Square,to=uci.slice(2,4) as Square,promotion=(uci[4]||'q') as 'q'|'r'|'b'|'n';
