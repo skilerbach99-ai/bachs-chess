@@ -226,6 +226,7 @@ export default function App(){
   const [showFen,setShowFen]=useState(false);
   const [dark,setDark]=useState(()=>localStorage.getItem('cmai-dark')!=='off');
   const [showCredits,setShowCredits]=useState(false);
+  const [founderMode,setFounderMode]=useState(false);
   const [showSettings,setShowSettings]=useState(false);
   const [engineMode,setEngineMode]=useState<EngineMode>(()=>(localStorage.getItem('cmai-engine-mode') as EngineMode)||'standard');
   const [multiPV,setMultiPV]=useState(()=>Number(localStorage.getItem('cmai-multipv')||'3')); 
@@ -405,6 +406,7 @@ export default function App(){
         <div className="engine-status"><i className={ready?'online':''}/><div><b>Stockfish 19 Lite</b><small>{ready?'Sẵn sàng phân tích':'Đang khởi tạo engine'}</small></div></div>
         <button className="nav" onClick={()=>setShowSettings(true)}>⚙ <span>Cài đặt</span></button>
         <button className="nav" onClick={()=>setDark(!dark)}>{dark?'☀':'☾'} <span>{dark?'Chế độ sáng':'Chế độ tối'}</span></button>
+        <button className={`nav ${founderMode?'active':''}`} onClick={()=>setFounderMode(v=>!v)}>♛ <span>{founderMode?'Thoát chân dung':'Giới thiệu Grandmaster'}</span></button>
       </div>
     </aside>
     <main className={`main ${screen==='game'?'main-game-screen':''}`}>
@@ -417,6 +419,7 @@ export default function App(){
         </div>
         <div className="top-actions">
           <button className="account-top-button" type="button" onClick={()=>account.setAccountOpen(true)}>{account.session?'♞ '+(account.profile?.display_name||'Hồ sơ'):'♙ Tài khoản'} <b>{account.rating}</b></button><button className="top-credit" type="button" onClick={()=>setShowCredits(true)}>Made by <strong>Phạm Gia Bách</strong></button>
+          <button className="founder-mode-toggle" type="button" aria-pressed={founderMode} onClick={()=>setFounderMode(v=>!v)}>{founderMode?"✕ Đóng giới thiệu":"♛ Grandmaster Phạm Gia Bách"}</button>
           <span className="live-pill"><i/> ENGINE {ready?'READY':'LOADING'}</span>
           <button className="icon-btn" onClick={()=>setShowSettings(true)} title="Cài đặt">⚙</button>
           {screen==='game'
@@ -518,6 +521,30 @@ export default function App(){
           <button className="primary full" onClick={()=>setShowSettings(false)}>Lưu cài đặt</button>
         </section>
       </div>}
+      {founderMode&&<section className="founder-mode-page" role="dialog" aria-modal="true" aria-labelledby="founder-mode-title">
+        <div className="founder-mode-shade"/>
+        <div className="founder-mode-top">
+          <div className="founder-mode-brand"><span>♞</span><div><b>BÁCH'S CHESS</b><small>FROM CHESS MASTER</small></div></div>
+          <button type="button" className="founder-mode-exit" onClick={()=>setFounderMode(false)}>← Quay lại hệ thống</button>
+        </div>
+        <div className="founder-mode-content">
+          <div className="founder-mode-copy">
+            <div className="founder-mode-kicker"><i/> GRANDMASTER · FOUNDER</div>
+            <p className="founder-mode-overline">GẶP GỠ CHỦ NHÂN HỆ THỐNG</p>
+            <h2 id="founder-mode-title">Phạm Gia <em>Bách</em></h2>
+            <div className="founder-mode-title-rule"/>
+            <h3>Grandmaster</h3>
+            <p className="founder-mode-description">Người đứng sau Bách's Chess — nơi niềm đam mê cờ vua gặp gỡ công nghệ, tư duy chiến lược và hành trình chinh phục những nước đi xuất sắc.</p>
+            <div className="founder-mode-signature"><span>CHESS · STRATEGY · INSPIRATION</span><b>PHẠM GIA BÁCH</b></div>
+            <div className="founder-mode-actions">
+              <button type="button" className="founder-mode-primary" onClick={()=>{setFounderMode(false);setScreen('setup');}}>Khám phá bàn cờ <span>↗</span></button>
+              <button type="button" className="founder-mode-secondary" onClick={()=>{setFounderMode(false);setShowCredits(true);}}>Thông tin hệ thống</button>
+            </div>
+          </div>
+          <div className="founder-mode-photo-caption"><span>THE MIND BEHIND THE MOVES</span><b>BÁCH'S CHESS</b></div>
+        </div>
+        <div className="founder-mode-footer"><span>© BÁCH'S CHESS</span><span>MADE BY <b>PHẠM GIA BÁCH</b></span><span>PLAY WITH PURPOSE.</span></div>
+      </section>}
       {showCredits&&<div className="credits-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowCredits(false);}}>
         <section className="credits-dialog" role="dialog" aria-modal="true" aria-labelledby="credits-title">
           <button className="credits-close" type="button" onClick={()=>setShowCredits(false)} aria-label="Đóng">×</button>
