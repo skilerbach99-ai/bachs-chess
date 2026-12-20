@@ -552,7 +552,7 @@ export default function App(){
         <div className="brand-lockup">
           <div className="brand-emblem">♞</div>
           <div><div className="eyebrow">BÁCH'S CHESS <span className="from-master">· FROM CHESS MASTER</span></div>
-            <h1>{screen==='home'?appName:screen==='grandmaster'?'Giới thiệu Đại kiện tướng':screen==='endgames'?'Endgame Training':screen==='coach'?'AI Chess Coach':screen==='chesscom'?'Chess.com Game Archive':screen==='setup'?'Thiết lập ván đấu':screen==='lessons'?'Chess Academy':screen==='openings'?'Opening Explorer':screen==='tactics'?'Tactical Lab':'Ván đấu với Stockfish'}</h1>
+            <h1>{screen==='home'?appName:screen==='grandmaster'?'Giới thiệu Đại kiện tướng':screen==='endgames'?'Endgame Training':screen==='coach'?'AI Chess Coach':screen==='chesscom'?'Chess.com Game Archive':screen==='setup'?'Thiết lập ván đấu':screen==='lessons'?'Chess Academy':screen==='openings'?'Học khai cuộc':screen==='tactics'?'Tactical Lab':'Ván đấu với Stockfish'}</h1>
           </div>
         </div>
         <div className="top-actions">
