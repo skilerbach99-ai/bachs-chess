@@ -283,3 +283,4 @@
 @media(max-width:480px){.review-move-header{padding:10px}.review-move-tools{align-items:stretch;flex-direction:column}.review-move-tools button{min-height:36px}.review-move-summary{grid-template-columns:1fr 1fr}.review-move-summary b{font-size:10px}}
 
 .mark-dot.missed-win{background:#d95f54}.mark-text.missed-win{color:#d15e53}.mark-text.excellent{color:#5c9fcf}.mark-text.good{color:#789a82}
+.review-mark.missed-win{background:#c46f3030;color:#ffb86e}
