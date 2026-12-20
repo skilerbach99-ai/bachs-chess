@@ -35,141 +35,66 @@ const BOT_ELO_CHOICES = [1320,1500,1700,1900,2100,2300,2500,2800];
 const levelFromElo = (elo:number) => Math.max(1, Math.min(8, BOT_ELO_CHOICES.findIndex(v=>v>=elo)+1 || 8));
 
 function useStockfish() {
-  type Job = {
-    resolve:(value:SearchResult)=>void;
-    reject:(reason:Error)=>void;
-    lines:string[];
-    fen:string;
-    depth:number;
-    movetime?:number;
-    timeout?:number;
-    handshakeTimeout?:number;
-    stopTimeout?:number;
-    timedOut:boolean;
-  };
-  const workerRef=useRef<Worker|null>(null);
-  const pending=useRef<Job|null>(null);
-  const readyPromiseRef=useRef<Promise<void>|null>(null);
-  const resolveReadyRef=useRef<(()=>void)|null>(null);
-  const readyWaiterRef=useRef<(()=>void)|null>(null);
-  const failedRef=useRef<Error|null>(null);
-  const queueRef=useRef<Promise<unknown>>(Promise.resolve());
+  type Job={resolve:(value:SearchResult)=>void;reject:(reason:Error)=>void;lines:string[];fen:string;depth:number;movetime?:number;timeout?:number;handshakeTimeout?:number;stopTimeout?:number;timedOut:boolean;cancelled:boolean;started:boolean;cacheKey:string};
+  const workerRef=useRef<Worker|null>(null),pending=useRef<Job|null>(null),readyPromiseRef=useRef<Promise<void>|null>(null),resolveReadyRef=useRef<(()=>void)|null>(null),readyWaiterRef=useRef<(()=>void)|null>(null),failedRef=useRef<Error|null>(null),queueRef=useRef<Promise<unknown>>(Promise.resolve()),cacheRef=useRef<Map<string,SearchResult>>(new Map());
   const [ready,setReady]=useState(false);
-
   useEffect(()=>{
-    let resolveReady!:()=>void;
-    let rejectReady!:(reason:Error)=>void;
-    const readyPromise=new Promise<void>((resolve,reject)=>{resolveReady=resolve;rejectReady=reject;});
-    readyPromiseRef.current=readyPromise;
-    resolveReadyRef.current=resolveReady;
-    const worker=new Worker(`${import.meta.env.BASE_URL}stockfish/stockfish-19-lite-single.js`);
-    workerRef.current=worker;
+    let resolveReady!:()=>void,rejectReady!:(reason:Error)=>void;
+    readyPromiseRef.current=new Promise<void>((resolve,reject)=>{resolveReady=resolve;rejectReady=reject;});resolveReadyRef.current=resolveReady;
+    const worker=new Worker(`${import.meta.env.BASE_URL}stockfish/stockfish-19-lite-single.js`);workerRef.current=worker;
     worker.onmessage=(event:MessageEvent<string>)=>{
       const line=String(event.data);
-      if(line==='uciok'){
-        worker.postMessage('isready');
-        return;
-      }
-      if(line==='readyok'){
-        setReady(true);
-        resolveReadyRef.current?.();
-        const onReady=readyWaiterRef.current;
-        if(onReady){readyWaiterRef.current=null;onReady();}
-        return;
-      }
-      const job=pending.current;
-      if(!job)return;
-      job.lines.push(line);
+      if(line==='uciok'){worker.postMessage('isready');return;}
+      if(line==='readyok'){setReady(true);resolveReadyRef.current?.();const callback=readyWaiterRef.current;if(callback){readyWaiterRef.current=null;callback();}return;}
+      const job=pending.current;if(!job)return;job.lines.push(line);
       if(line.startsWith('bestmove')){
-        window.clearTimeout(job.timeout);
-        window.clearTimeout(job.handshakeTimeout);
-        window.clearTimeout(job.stopTimeout);
-        pending.current=null;
-        if(job.timedOut){
-          job.reject(new Error('Stockfish quá thời gian phản hồi. Engine đã được dừng an toàn.'));
-          return;
-        }
-        const infos=job.lines.filter(x=>x.startsWith('info ')&&x.includes(' score '));
+        window.clearTimeout(job.timeout);window.clearTimeout(job.handshakeTimeout);window.clearTimeout(job.stopTimeout);pending.current=null;
+        if(job.cancelled){job.reject(new Error('Phân tích đã được dừng theo yêu cầu.'));return;}
+        if(job.timedOut){job.reject(new Error('Stockfish quá thời gian phản hồi. Engine đã được dừng an toàn.'));return;}
         const byPv=new Map<number,Variation>();
-        for(const info of infos){
-          const depth=Number(info.match(/\bdepth (\d+)/)?.[1]||0);
-          const multipv=Number(info.match(/\bmultipv (\d+)/)?.[1]||1);
-          const cpMatch=info.match(/\bscore cp (-?\d+)/),mateMatch=info.match(/\bscore mate (-?\d+)/);
-          const nodes=Number(info.match(/\bnodes (\d+)/)?.[1]||0);
-          const pv=info.match(/\bpv (.+)$/)?.[1]||'';
+        for(const info of job.lines.filter(x=>x.startsWith('info ')&&x.includes(' score '))){
+          const depth=Number(info.match(/\\bdepth (\\d+)/)?.[1]||0),multipv=Number(info.match(/\\bmultipv (\\d+)/)?.[1]||1),cpMatch=info.match(/\\bscore cp (-?\\d+)/),mateMatch=info.match(/\\bscore mate (-?\\d+)/),nodes=Number(info.match(/\\bnodes (\\d+)/)?.[1]||0),pv=info.match(/\\bpv (.+)$/)?.[1]||'';
           byPv.set(multipv,{multipv,cp:cpMatch?Number(cpMatch[1]):null,mate:mateMatch?Number(mateMatch[1]):null,pv,depth,nodes});
         }
-        const variations=[...byPv.values()].sort((a,b)=>a.multipv-b.multipv);
-        const best=variations[0];
-        job.resolve({bestmove:line.trim().split(/\s+/)[1]||'(none)',cp:best?.cp??null,mate:best?.mate??null,variations,depth:best?.depth||0,nodes:best?.nodes||0});
+        const variations=[...byPv.values()].sort((a,b)=>a.multipv-b.multipv),best=variations[0],result:SearchResult={bestmove:line.trim().split(/\\s+/)[1]||'(none)',cp:best?.cp??null,mate:best?.mate??null,variations,depth:best?.depth||0,nodes:best?.nodes||0};
+        cacheRef.current.set(job.cacheKey,result);if(cacheRef.current.size>250){const oldest=cacheRef.current.keys().next().value;if(oldest)cacheRef.current.delete(oldest);}job.resolve(result);
       }
     };
-    worker.onerror=(event:ErrorEvent)=>{
-      const error=new Error(event.message||'Không thể khởi động Stockfish.');
-      failedRef.current=error;
-      rejectReady(error);
-      setReady(false);
-      const job=pending.current;
-      if(job){window.clearTimeout(job.timeout);window.clearTimeout(job.handshakeTimeout);window.clearTimeout(job.stopTimeout);pending.current=null;job.reject(error);}
-      readyWaiterRef.current=null;
-    };
+    worker.onerror=(event:ErrorEvent)=>{const error=new Error(event.message||'Không thể khởi động Stockfish.');failedRef.current=error;rejectReady(error);setReady(false);const job=pending.current;if(job){window.clearTimeout(job.timeout);window.clearTimeout(job.handshakeTimeout);window.clearTimeout(job.stopTimeout);pending.current=null;job.reject(error);}readyWaiterRef.current=null;};
     worker.postMessage('uci');
-    return ()=>{
-      const job=pending.current;
-      if(job){window.clearTimeout(job.timeout);window.clearTimeout(job.handshakeTimeout);window.clearTimeout(job.stopTimeout);job.reject(new Error('Stockfish worker đã dừng.'));pending.current=null;}
-      readyWaiterRef.current=null;
-      worker.terminate();workerRef.current=null;
-    };
+    return()=>{const job=pending.current;if(job){window.clearTimeout(job.timeout);window.clearTimeout(job.handshakeTimeout);window.clearTimeout(job.stopTimeout);job.reject(new Error('Stockfish worker đã dừng.'));pending.current=null;}readyWaiterRef.current=null;worker.terminate();workerRef.current=null;};
   },[]);
-
   const search=useCallback((fen:string,depth:number,movetime?:number,options:SearchOptions={})=>{
+    const cacheKey=JSON.stringify({fen,depth,movetime:movetime||0,multiPV:options.multiPV||1,threads:options.threads||1,hash:options.hash||64,skill:options.skill??20,limitStrength:!!options.limitStrength,elo:options.elo||1800,moveOverhead:options.moveOverhead??10});
+    const cached=cacheRef.current.get(cacheKey);if(cached)return Promise.resolve(cached);
     const runSearch=async()=>{
-      const worker=workerRef.current;
-      if(failedRef.current)throw failedRef.current;
-      if(!worker||!readyPromiseRef.current)throw new Error('Stockfish worker chưa khởi tạo.');
-      await readyPromiseRef.current;
-      if(failedRef.current)throw failedRef.current;
+      const existing=cacheRef.current.get(cacheKey);if(existing)return existing;
+      const worker=workerRef.current;if(failedRef.current)throw failedRef.current;if(!worker||!readyPromiseRef.current)throw new Error('Stockfish worker chưa khởi tạo.');
+      await readyPromiseRef.current;if(failedRef.current)throw failedRef.current;
       return new Promise<SearchResult>((resolve,reject)=>{
-        const job:Job={resolve,reject,lines:[],fen,depth,movetime,timedOut:false};
-        pending.current=job;
-        const opts:[string,string|number][]=[
-          ['Threads',Math.max(1,Math.min(1,options.threads||1))],
-          ['Hash',Math.max(16,Math.min(512,options.hash||64))],
-          ['MultiPV',Math.max(1,Math.min(5,options.multiPV||1))],
-          ['Skill Level',Math.max(0,Math.min(20,options.skill??20))],
-          ['UCI_LimitStrength',options.limitStrength?'true':'false'],
-          ['UCI_Elo',Math.max(1320,Math.min(2800,options.elo||1800))],
-          ['Move Overhead',Math.max(0,Math.min(500,options.moveOverhead??10))]
-        ];
+        const job:Job={resolve,reject,lines:[],fen,depth,movetime,timedOut:false,cancelled:false,started:false,cacheKey};pending.current=job;
+        const opts:[string,string|number][]=[['Threads',Math.max(1,Math.min(1,options.threads||1))],['Hash',Math.max(16,Math.min(512,options.hash||64))],['MultiPV',Math.max(1,Math.min(5,options.multiPV||1))],['Skill Level',Math.max(0,Math.min(20,options.skill??20))],['UCI_LimitStrength',options.limitStrength?'true':'false'],['UCI_Elo',Math.max(1320,Math.min(2800,options.elo||1800))],['Move Overhead',Math.max(0,Math.min(500,options.moveOverhead??10))]];
         opts.forEach(([name,value])=>worker.postMessage(`setoption name ${name} value ${value}`));
-        job.handshakeTimeout=window.setTimeout(()=>{
-          if(pending.current===job){pending.current=null;readyWaiterRef.current=null;reject(new Error('Stockfish không phản hồi lệnh isready.'));}
-        },15000);
+        job.handshakeTimeout=window.setTimeout(()=>{if(pending.current===job){pending.current=null;readyWaiterRef.current=null;reject(new Error('Stockfish không phản hồi lệnh isready.'));}},15000);
         readyWaiterRef.current=()=>{
-          if(pending.current!==job)return;
-          window.clearTimeout(job.handshakeTimeout);
+          if(pending.current!==job)return;window.clearTimeout(job.handshakeTimeout);if(job.cancelled){pending.current=null;reject(new Error('Phân tích đã được dừng theo yêu cầu.'));return;}
           worker.postMessage(`position fen ${fen}`);
-          job.timeout=window.setTimeout(()=>{
-            if(pending.current!==job)return;
-            job.timedOut=true;
-            worker.postMessage('stop');
-            job.stopTimeout=window.setTimeout(()=>{
-              if(pending.current===job){
-                const error=new Error('Stockfish không trả bestmove sau khi được yêu cầu dừng. Hãy tải lại trang để khởi động engine.');
-                failedRef.current=error;pending.current=null;workerRef.current=null;worker.terminate();setReady(false);job.reject(error);
-              }
-            },10000);
-          },Math.max(30000,(movetime||0)+15000));
-          worker.postMessage(movetime?`go movetime ${movetime}`:`go depth ${depth}`);
+          job.timeout=window.setTimeout(()=>{if(pending.current!==job)return;job.timedOut=true;worker.postMessage('stop');job.stopTimeout=window.setTimeout(()=>{if(pending.current===job){const error=new Error('Stockfish không trả bestmove sau khi được yêu cầu dừng. Hãy tải lại trang để khởi động engine.');failedRef.current=error;pending.current=null;workerRef.current=null;worker.terminate();setReady(false);job.reject(error);}},10000);},Math.max(30000,(movetime||0)+15000));
+          job.started=true;worker.postMessage(movetime?`go movetime ${movetime}`:`go depth ${depth}`);
         };
         worker.postMessage('isready');
       });
     };
-    const task=queueRef.current.then(runSearch,runSearch);
-    queueRef.current=task.then(()=>undefined,()=>undefined);
-    return task;
+    const task=queueRef.current.then(runSearch,runSearch);queueRef.current=task.then(()=>undefined,()=>undefined);return task;
   },[]);
-  return {search,ready};
+  const stop=useCallback(()=>{
+    const job=pending.current;if(!job)return false;job.cancelled=true;
+    if(!job.started){window.clearTimeout(job.handshakeTimeout);pending.current=null;readyWaiterRef.current=null;job.reject(new Error('Phân tích đã được dừng theo yêu cầu.'));return true;}
+    window.clearTimeout(job.timeout);workerRef.current?.postMessage('stop');
+    job.stopTimeout=window.setTimeout(()=>{if(pending.current===job){const error=new Error('Stockfish không phản hồi sau lệnh dừng. Hãy tải lại trang để khởi động engine.');failedRef.current=error;pending.current=null;workerRef.current?.terminate();workerRef.current=null;setReady(false);job.reject(error);}},10000);
+    return true;
+  },[]);
+  return {search,ready,stop};
 }
 
 function scoreWhite(cp:number|null,mate:number|null,fen:string){
@@ -251,7 +176,7 @@ export default function App(){
   const [showNotation,setShowNotation]=useState(true);
   const [variations,setVariations]=useState<Variation[]>([]);
   const [message,setMessage]=useState('Chọn New Game để bắt đầu.');
-  const {search,ready}=useStockfish();
+  const {search,ready,stop:stopEngine}=useStockfish();
   const gameRef=useRef(game); gameRef.current=game;
   const historyRef=useRef(history); historyRef.current=history;
   const engineConfig=useMemo(()=>({quick:{depth:10,time:220},standard:{depth:14,time:450},deep:{depth:18,time:900},maximum:{depth:22,time:1600}}[engineMode]),[engineMode]);
