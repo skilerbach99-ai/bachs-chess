@@ -647,3 +647,23 @@
 .dark .admin-hero{border-color:#66583a}
 @media(max-width:1000px){.admin-members-layout{grid-template-columns:1fr}.admin-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-user-list{max-height:420px}}
 @media(max-width:600px){.admin-hero{padding:18px}.admin-shield{width:66px;height:66px;border-radius:15px;font-size:34px}.admin-filters{grid-template-columns:1fr}.admin-stat-grid{gap:7px}.admin-stat-grid article{padding:11px}.admin-user-row{grid-template-columns:32px minmax(0,1fr) 42px}.admin-user-status{grid-column:2/4;justify-self:start}.admin-profile-meta>div{grid-template-columns:100px minmax(0,1fr)}.admin-player-stats{gap:2px;padding:8px}.admin-player-stats b{font-size:12px}.admin-toolbar{align-items:stretch}.admin-tabs{flex:1}.admin-tabs button{flex:1;padding:8px 7px}.admin-refresh{white-space:nowrap}}
+
+/* Clear account entry points */
+.account-entry-actions{display:flex;align-items:center;gap:7px}
+.account-login-top,.account-register-top{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 13px;border-radius:8px;font:800 9px Manrope,sans-serif;white-space:nowrap;cursor:pointer;transition:transform .15s,filter .15s}
+.account-login-top{border:1px solid var(--border);background:var(--card);color:var(--text)}
+.account-register-top{border:1px solid #49c9dc;background:linear-gradient(110deg,#087b94,#176c89);color:#effdff;box-shadow:0 5px 16px #008daa25}
+.account-login-top:hover,.account-register-top:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.account-password-field{display:flex;align-items:center;gap:6px}
+.account-password-field input{flex:1;min-width:0}
+.account-password-field button{flex:none;min-width:48px;padding:10px 9px;border:1px solid rgba(110,174,193,.28);border-radius:8px;background:#10283b;color:#9fe8f2;font-size:9px;font-weight:900;cursor:pointer}
+.account-switch-hint{margin:13px 0 0;color:#93adbb;font-size:10px;text-align:center}
+.account-switch-hint button{border:0;background:transparent;color:#5ee4f1;font:900 10px 'DM Sans';text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.account-tabs button{min-height:41px;font-size:10px;letter-spacing:.4px}
+.account-dialog form label{font-size:10px}
+.account-dialog form label>input{min-height:42px}
+.account-dialog .account-submit{min-height:45px;font-size:11px;letter-spacing:.3px}
+.hero-auth-link{border:0;background:transparent;color:#a8d8e2;font-size:9px;font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.hero-auth-link:hover{color:#e4fbff}
+@media(max-width:900px){.account-entry-actions{gap:5px}.account-login-top,.account-register-top{padding:7px 9px;font-size:8px}.top-credit{display:none}}
+@media(max-width:600px){.account-entry-actions{gap:4px}.account-login-top,.account-register-top{min-height:32px;padding:6px 8px;font-size:7px}.hero-actions{flex-wrap:wrap}.hero-auth-link{padding:5px 3px}}
