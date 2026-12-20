@@ -666,7 +666,7 @@ export default function App(){
         <button className={`nav ${screen==='tactics'?'active':''}`} onClick={()=>setScreen('tactics')}>✧ <span>TACTICAL LAB</span></button>
         <button className={`nav ${screen==='endgames'?'active':''}`} onClick={()=>setScreen('endgames')}>♜ <span>Endgame Training</span></button>
         <button className={`nav ${screen==='coach'?'active':''}`} onClick={()=>setScreen('coach')}>✦ <span>AI Chess Coach</span></button>
-        <button className={`nav phanh-nav ${screen==='assistant'?'active':''}`} onClick={()=>setScreen('assistant')} title="Phanh Xinh · Trợ lý AI" aria-label="Phanh Xinh · Trợ lý AI">✿ <span>Phanh Xinh</span></button>
+        <button className={`nav phanh-nav ${screen==='assistant'?'active':''}`} onClick={()=>setScreen('assistant')} title="Chess God · Trợ lý AI" aria-label="Chess God · Trợ lý AI">✿ <span>Chess God</span></button>
         <button className={`nav ${screen==='chesscom'?'active':''}`} onClick={()=>setScreen('chesscom')}>♞ <span>Chess.com Archives</span></button>
         <button className="nav" onClick={goToGameAnalysis}>⌁ <span>Phân tích ván cờ</span></button>
         <button className={`nav ${screen==='grandmaster'?'active':''}`} onClick={()=>setScreen('grandmaster')}>♛ <span>Giới thiệu Phạm Gia Bách</span></button>
@@ -683,7 +683,7 @@ export default function App(){
         <div className="brand-lockup">
           <div className="brand-emblem">♞</div>
           <div><div className="eyebrow">BÁCH'S CHESS <span className="from-master">· FROM CHESS MASTER</span></div>
-            <h1>{screen==='home'?appName:screen==='admin'?'Quản trị thành viên':screen==='grandmaster'?'Giới thiệu Đại kiện tướng':screen==='endgames'?'Endgame Training':screen==='assistant'?'Phanh Xinh · Trợ lý AI':screen==='coach'?'AI Chess Coach':screen==='chesscom'?'Chess.com Game Archive':screen==='setup'?'Thiết lập ván đấu':screen==='lessons'?'Chess Academy':screen==='openings'?'Học khai cuộc':screen==='tactics'?'Tactical Lab':'Ván đấu với Stockfish'}</h1>
+            <h1>{screen==='home'?appName:screen==='admin'?'Quản trị thành viên':screen==='grandmaster'?'Giới thiệu Đại kiện tướng':screen==='endgames'?'Endgame Training':screen==='assistant'?'Chess God · Trợ lý AI':screen==='coach'?'AI Chess Coach':screen==='chesscom'?'Chess.com Game Archive':screen==='setup'?'Thiết lập ván đấu':screen==='lessons'?'Chess Academy':screen==='openings'?'Học khai cuộc':screen==='tactics'?'Tactical Lab':'Ván đấu với Stockfish'}</h1>
           </div>
         </div>
         <div className="top-actions">
