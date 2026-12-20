@@ -13,6 +13,9 @@ export type ChessProfile = {
   wins: number;
   draws: number;
   losses: number;
+  balance: number;
+  hint_credits: number;
+  time_boosts: number;
   created_at?: string;
   updated_at?: string;
   is_banned?: boolean;
@@ -124,6 +127,9 @@ export type AdminUser = {
   wins:number;
   draws:number;
   losses:number;
+  balance:number;
+  hint_credits:number;
+  time_boosts:number;
   created_at:string|null;
   last_sign_in_at:string|null;
   email_confirmed_at:string|null;
@@ -131,6 +137,9 @@ export type AdminUser = {
   ban_reason:string|null;
   banned_at:string|null;
 };
+export type AdminWalletAuditEntry = { id:number; user_id:string; user_email:string|null; display_name:string; actor_id:string|null; actor_email:string|null; action:string; item:string|null; amount:number; balance_after:number; reason:string|null; created_at:string; };
+export type WalletItem = 'hint' | 'time_boost';
+export type WalletResult = { balance:number; hint_credits:number; time_boosts:number; already_processed?:boolean; reward?:number; };
 export type AdminAuditEntry = {
   id:number;
   admin_email:string|null;
@@ -155,6 +164,20 @@ export async function fetchAdminUsers(session:ChessSession):Promise<AdminUser[]>
 export async function fetchAdminAudit(session:ChessSession,limit=50):Promise<AdminAuditEntry[]>{
   return await adminRpc<AdminAuditEntry[]>(session,'admin_list_audit',{p_limit:limit});
 }
+export async function fetchAdminWalletAudit(session:ChessSession,limit=100):Promise<AdminWalletAuditEntry[]>{
+  return await adminRpc<AdminWalletAuditEntry[]>(session,'admin_list_wallet_transactions',{p_limit:limit});
+}
+export async function purchaseWalletItem(session:ChessSession,item:WalletItem):Promise<WalletResult>{
+  return await adminRpc<WalletResult>(session,'wallet_purchase',{p_item:item,p_request_id:crypto.randomUUID()});
+}
+export async function consumeWalletItem(session:ChessSession,item:WalletItem):Promise<WalletResult>{
+  return await adminRpc<WalletResult>(session,'wallet_consume_item',{p_item:item,p_request_id:crypto.randomUUID()});
+}
+export async function adminAdjustWallet(session:ChessSession,userId:string,delta:number,reason:string){
+  return await adminRpc<{old_balance:number;new_balance:number;balance_change:number;already_processed?:boolean}>(session,'admin_adjust_wallet',{
+    p_target_user_id:userId,p_delta:delta,p_reason:reason,p_request_id:crypto.randomUUID()
+  });
+}
 export async function adminAdjustElo(session:ChessSession,userId:string,delta:number,reason:string){
   return await adminRpc<{user_id:string;old_rating:number;new_rating:number;rating_change:number;reason:string}>(
     session,'admin_adjust_user_elo',{p_target_user_id:userId,p_delta:delta,p_reason:reason}
@@ -165,12 +188,12 @@ export async function adminSetBan(session:ChessSession,userId:string,banned:bool
     session,'admin_set_user_ban',{p_target_user_id:userId,p_banned:banned,p_reason:reason}
   );
 }
-export async function submitRatedGame(session: ChessSession, game: RatedGameResult) {
+export async function submitRatedGame(session: ChessSession, game: RatedGameResult, matchId:string) {
   const result = await request('/rest/v1/rpc/record_chess_match', {
     method: 'POST',
-    body: JSON.stringify({ p_result: game.result, p_bot_elo: game.botElo, p_pgn: game.pgn, p_accuracy: game.accuracy ?? null, p_engine_version: 'Stockfish 19 Lite' })
+    body: JSON.stringify({ p_result: game.result, p_bot_elo: game.botElo, p_pgn: game.pgn, p_match_id:matchId, p_accuracy: game.accuracy ?? null, p_engine_version: 'Stockfish 19 Lite' })
   }, session.access_token);
-  return result as { old_rating: number; new_rating: number; rating_change: number; games_played: number; result: number };
+  return result as { old_rating: number; new_rating: number; rating_change: number; games_played: number; result: number; balance:number; hint_credits:number; time_boosts:number; reward?:number; already_recorded?:boolean };
 }
 
 export function getGuestRating() {
