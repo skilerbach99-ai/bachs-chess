@@ -9,6 +9,7 @@ import { AIChessCoach, saveCoachGameRecord } from './AIChessCoach';
 import { ChessComArchive, type ArchiveGame, type ChessComProfile } from './ChessComArchive';
 import { AccountCenter } from './AccountCenter';
 import { useChessAccount } from './useChessAccount';
+import { AdminPanel } from './AdminPanel';
 
 type Side = 'white' | 'black';
 type Mark = 'Best'|'Excellent'|'Good'|'Inaccuracy'|'Mistake'|'Blunder'|'Missed Win';
@@ -81,13 +82,14 @@ function explainSuggestedMove(fen:string,uci:string){
     return reasons.length?reasons.join(' '):'Stockfish đánh giá đây là phương án tốt nhất trong các lựa chọn đã tìm kiếm. Hãy xem biến chính để theo dõi ý tưởng tiếp theo.';
   }catch{return 'Stockfish đề xuất phương án này theo đánh giá và biến thể tìm được.';}
 }
-type AppScreen = 'home' | 'setup' | 'game' | 'lessons' | 'openings' | 'tactics' | 'endgames' | 'coach' | 'chesscom' | 'grandmaster';
+type AppScreen = 'home' | 'setup' | 'game' | 'lessons' | 'openings' | 'tactics' | 'endgames' | 'coach' | 'chesscom' | 'grandmaster' | 'admin';
 function getInitialAppScreen():AppScreen{
   const params=new URLSearchParams(window.location.search);
   if(params.get('tactical')==='1')return 'tactics';
   if(params.get('opening')==='1')return 'openings';
   if(params.get('endgame')==='1')return 'endgames';
   if(params.get('coach')==='1')return 'coach';
+  if(params.get('admin')==='1')return 'admin';
   return 'home';
 }
 type ChessLesson = { id:string; title:string; level:string; duration:string; description:string; instruction:string; fen:string; from:Square; to:Square; success:string; theory:string };
@@ -663,6 +665,7 @@ export default function App(){
         <button className={`nav ${screen==='chesscom'?'active':''}`} onClick={()=>setScreen('chesscom')}>♞ <span>Chess.com Archives</span></button>
         <button className="nav" onClick={goToGameAnalysis}>⌁ <span>Phân tích ván cờ</span></button>
         <button className={`nav ${screen==='grandmaster'?'active':''}`} onClick={()=>setScreen('grandmaster')}>♛ <span>Giới thiệu Phạm Gia Bách</span></button>
+        {account.isAdmin&&<button className={`nav admin-nav ${screen==='admin'?'active':''}`} onClick={()=>setScreen('admin')}>♛ <span>Quản trị thành viên</span><em>ADMIN</em></button>}
       </nav>
       <div className="sidebar-bottom">
         <div className="engine-status"><i className={ready?'online':''}/><div><b>Stockfish 19 Lite</b><small>{ready?'Sẵn sàng phân tích':'Đang khởi tạo engine'}</small></div></div>
@@ -675,7 +678,7 @@ export default function App(){
         <div className="brand-lockup">
           <div className="brand-emblem">♞</div>
           <div><div className="eyebrow">BÁCH'S CHESS <span className="from-master">· FROM CHESS MASTER</span></div>
-            <h1>{screen==='home'?appName:screen==='grandmaster'?'Giới thiệu Đại kiện tướng':screen==='endgames'?'Endgame Training':screen==='coach'?'AI Chess Coach':screen==='chesscom'?'Chess.com Game Archive':screen==='setup'?'Thiết lập ván đấu':screen==='lessons'?'Chess Academy':screen==='openings'?'Học khai cuộc':screen==='tactics'?'Tactical Lab':'Ván đấu với Stockfish'}</h1>
+            <h1>{screen==='home'?appName:screen==='admin'?'Quản trị thành viên':screen==='grandmaster'?'Giới thiệu Đại kiện tướng':screen==='endgames'?'Endgame Training':screen==='coach'?'AI Chess Coach':screen==='chesscom'?'Chess.com Game Archive':screen==='setup'?'Thiết lập ván đấu':screen==='lessons'?'Chess Academy':screen==='openings'?'Học khai cuộc':screen==='tactics'?'Tactical Lab':'Ván đấu với Stockfish'}</h1>
           </div>
         </div>
         <div className="top-actions">
@@ -845,6 +848,7 @@ export default function App(){
       </section>}
 
       {screen==='lessons'&&<AcademyPage/>}
+      {screen==='admin'&&account.isAdmin&&account.session&&<AdminPanel session={account.session} selfUserId={account.session.user.id}/>}
       {screen==='tactics'&&<TacticalPuzzles/>}
       {screen==='endgames'&&<EndgameTraining
         engineReady={ready}
@@ -977,6 +981,13 @@ export default function App(){
             <button className="secondary" onClick={()=>newGame(playerSide,minutes)}>Chơi ván mới</button>
           </div>
           <p className="review-rating-disclaimer">Độ chính xác được Bách's Chess ước tính từ chênh lệch đánh giá Stockfish; không phải công thức Accuracy hoặc phân loại độc quyền của Chess.com. “Thiên tài” và “Chủ đề sách” hiện chỉ hiển thị khi có bộ phân loại chuyên biệt.</p>
+        </section>
+      </div>}
+      {account.profile?.is_banned&&<div className="account-banned-overlay" role="alertdialog" aria-modal="true">
+        <section><div className="admin-ban-mark">⊘</div><div className="eyebrow">BÁCH'S CHESS · ACCOUNT ACCESS</div><h2>Tài khoản đã bị khóa</h2><p>Quyền truy cập website của tài khoản này hiện đang bị tạm khóa bởi quản trị viên.</p>
+          {account.profile.ban_reason&&<div className="account-ban-message"><b>Lý do:</b> {account.profile.ban_reason}</div>}
+          <p className="account-ban-help">Liên hệ quản trị viên nếu bạn cho rằng đây là nhầm lẫn.</p>
+          <button className="primary full" disabled={account.busy} onClick={()=>void account.signOut()}>{account.busy?'Đang đăng xuất…':'Đăng xuất'}</button>
         </section>
       </div>}
       <AccountCenter open={account.accountOpen} onClose={()=>account.setAccountOpen(false)} session={account.session} profile={account.profile} rating={account.rating} gamesPlayed={account.gamesPlayed} busy={account.busy} notice={account.notice} configured={account.configured} onSignIn={account.signIn} onSignUp={account.signUp} onResendConfirmation={account.resendConfirmation} onSignOut={account.signOut}/>
