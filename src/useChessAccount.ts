@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { accountConfigured, consumeAuthCallback, fetchChessProfile, getGuestRating, getStoredSession, recordGuestGame, refreshAccountSession, signInAccount, signOutAccount, signUpAccount, submitRatedGame, type ChessProfile, type ChessSession, type RatedGameResult } from './account';
+import { accountConfigured, consumeAuthCallback, fetchChessProfile, getGuestRating, getStoredSession, recordGuestGame, refreshAccountSession, signInAccount, signOutAccount, signUpAccount, resendSignupConfirmation, submitRatedGame, type ChessProfile, type ChessSession, type RatedGameResult } from './account';
 
 export function useChessAccount() {
   const [session, setSession] = useState<ChessSession | null>(() => getStoredSession());
@@ -25,9 +25,15 @@ export function useChessAccount() {
         if (!activeSession || !accountConfigured) return;
         const valid = await refreshAccountSession(activeSession);
         const nextProfile = await fetchChessProfile(valid);
-        if (alive) { setSession(valid); setProfile(nextProfile); }
-      } catch {
-        if (alive) { setSession(null); setProfile(null); }
+        if (alive) {
+          setSession(valid); setProfile(nextProfile);
+          if (callbackSession) { setNotice('Email đã được xác nhận thành công. Bạn đã đăng nhập vào Bách\'s Chess.'); setAccountOpen(true); }
+        }
+      } catch (error) {
+        if (alive) {
+          setSession(null); setProfile(null);
+          if (error instanceof Error) { setNotice(error.message); setAccountOpen(true); }
+        }
       }
     })();
     return () => { alive = false; };
@@ -51,6 +57,17 @@ export function useChessAccount() {
     finally { setBusy(false); }
   }, [reloadProfile]);
 
+  const resendConfirmation = useCallback(async (email: string) => {
+    setBusy(true); setNotice('');
+    try {
+      await resendSignupConfirmation(email);
+      setNotice('Đã gửi lại email xác nhận. Hãy kiểm tra hộp thư đến và thư rác.');
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Không thể gửi lại email xác nhận.');
+      throw error;
+    } finally { setBusy(false); }
+  }, []);
+
   const signOut = useCallback(async () => {
     setBusy(true);
     try { await signOutAccount(session); setSession(null); setProfile(null); setNotice('Đã đăng xuất.'); }
@@ -69,5 +86,5 @@ export function useChessAccount() {
 
   const rating = profile?.rating ?? guestRating;
   const gamesPlayed = profile?.games_played ?? Number(localStorage.getItem('bachs-chess-guest-games-v1') || 0);
-  return { session, profile, rating, gamesPlayed, accountOpen, setAccountOpen, busy, notice, setNotice, signIn, signUp, signOut, recordGame, configured: accountConfigured };
+  return { session, profile, rating, gamesPlayed, accountOpen, setAccountOpen, busy, notice, setNotice, signIn, signUp, resendConfirmation, signOut, recordGame, configured: accountConfigured };
 }

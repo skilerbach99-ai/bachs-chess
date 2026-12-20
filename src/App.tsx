@@ -214,6 +214,7 @@ export default function App(){
   const [thinking,setThinking]=useState(false);
   const [tab,setTab]=useState<'moves'|'analysis'>('moves');
   const [review,setReview]=useState(false);
+  const [showGameReview,setShowGameReview]=useState(false);
   const [reviewAutoStarted,setReviewAutoStarted]=useState(false);
   const [reviewIndex,setReviewIndex]=useState(0);
   const [analysis,setAnalysis]=useState<Ply[]>([]);
@@ -225,6 +226,7 @@ export default function App(){
   const [showFen,setShowFen]=useState(false);
   const [dark,setDark]=useState(()=>localStorage.getItem('cmai-dark')!=='off');
   const [showCredits,setShowCredits]=useState(false);
+  const [founderMode,setFounderMode]=useState(false);
   const [showSettings,setShowSettings]=useState(false);
   const [engineMode,setEngineMode]=useState<EngineMode>(()=>(localStorage.getItem('cmai-engine-mode') as EngineMode)||'standard');
   const [multiPV,setMultiPV]=useState(()=>Number(localStorage.getItem('cmai-multipv')||'3')); 
@@ -270,7 +272,7 @@ export default function App(){
   useEffect(()=>{localStorage.setItem('cmai-setup-elo',String(setupElo));},[setupElo]);
   useEffect(()=>{localStorage.setItem('cmai-engine-mode',engineMode);localStorage.setItem('cmai-multipv',String(multiPV));localStorage.setItem('cmai-board-theme',boardTheme);localStorage.setItem('cmai-dark',dark?'on':'off');localStorage.setItem('cmai-hash',String(engineHash));localStorage.setItem('cmai-elo',String(targetElo));localStorage.setItem('cmai-overhead',String(moveOverhead));},[engineMode,multiPV,boardTheme,dark,engineHash,targetElo,moveOverhead]);
 
-  const newGame=useCallback((side=playerSide,mins=minutes)=>{ratedGameRef.current='';setLastRatingResult(null);setScreen('game');const g=new Chess();setGame(g);gameRef.current=g;setGameFinished(false);setHistory([]);historyRef.current=[];setAnalysis([]);setEvalPoints([]);setReview(false);setReviewAutoStarted(false);setReviewIndex(0);setPlayerSide(side);setGameFinished(false);setMinutes(mins);setRemaining({white:mins*60,black:mins*60});setActive(true);setThinking(false);setHint('');setMessage(side==='white'?'Đến lượt bạn — quân Trắng.':'Bot đang suy nghĩ — quân Trắng.');playSound('start');},[playerSide,minutes,playSound]);
+  const newGame=useCallback((side=playerSide,mins=minutes)=>{ratedGameRef.current='';setLastRatingResult(null);setScreen('game');const g=new Chess();setGame(g);gameRef.current=g;setGameFinished(false);setHistory([]);historyRef.current=[];setAnalysis([]);setEvalPoints([]);setReview(false);setShowGameReview(false);setReviewAutoStarted(false);setReviewIndex(0);setPlayerSide(side);setGameFinished(false);setMinutes(mins);setRemaining({white:mins*60,black:mins*60});setActive(true);setThinking(false);setHint('');setMessage(side==='white'?'Đến lượt bạn — quân Trắng.':'Bot đang suy nghĩ — quân Trắng.');playSound('start');},[playerSide,minutes,playSound]);
   const startConfiguredGame=()=>{setTargetElo(setupElo);setLimitStrength(true);setLevel(levelFromElo(setupElo));newGame(setupSide,setupMinutes);};
   const openLesson=(index:number)=>{const safe=Math.max(0,Math.min(CHESS_LESSONS.length-1,index));setSelectedLesson(safe);setLessonFen(CHESS_LESSONS[safe].fen);setLessonSolved(false);setLessonMessage('Hãy thực hiện nước đi được yêu cầu trên bàn cờ.');setScreen('lessons');};
   const resetLesson=()=>{setLessonFen(CHESS_LESSONS[selectedLesson].fen);setLessonSolved(false);setLessonMessage('Đã đặt lại thế cờ. Hãy thử lại.');};
@@ -338,7 +340,7 @@ export default function App(){
   const gameOver=game.isGameOver()||gameFinished;
   useEffect(()=>{
     if(gameOver&&history.length>0&&!reviewAutoStarted&&!analyzing){
-      setReviewAutoStarted(true);setActive(false);void analyzeGame();
+      setShowGameReview(true);setReviewAutoStarted(true);setActive(false);void analyzeGame();
     }
   },[gameOver,history.length,reviewAutoStarted,analyzing]);
 
@@ -404,6 +406,7 @@ export default function App(){
         <div className="engine-status"><i className={ready?'online':''}/><div><b>Stockfish 19 Lite</b><small>{ready?'Sẵn sàng phân tích':'Đang khởi tạo engine'}</small></div></div>
         <button className="nav" onClick={()=>setShowSettings(true)}>⚙ <span>Cài đặt</span></button>
         <button className="nav" onClick={()=>setDark(!dark)}>{dark?'☀':'☾'} <span>{dark?'Chế độ sáng':'Chế độ tối'}</span></button>
+        <button className={`nav ${founderMode?'active':''}`} onClick={()=>setFounderMode(v=>!v)}>♛ <span>{founderMode?'Thoát chân dung':'Chế độ Đại kiện tướng'}</span></button>
       </div>
     </aside>
     <main className={`main ${screen==='game'?'main-game-screen':''}`}>
@@ -416,6 +419,7 @@ export default function App(){
         </div>
         <div className="top-actions">
           <button className="account-top-button" type="button" onClick={()=>account.setAccountOpen(true)}>{account.session?'♞ '+(account.profile?.display_name||'Hồ sơ'):'♙ Tài khoản'} <b>{account.rating}</b></button><button className="top-credit" type="button" onClick={()=>setShowCredits(true)}>Made by <strong>Phạm Gia Bách</strong></button>
+          <button className="founder-mode-toggle" type="button" aria-pressed={founderMode} onClick={()=>setFounderMode(v=>!v)}>{founderMode?"✕ Đóng giới thiệu":"♛ Grandmaster Phạm Gia Bách"}</button>
           <span className="live-pill"><i/> ENGINE {ready?'READY':'LOADING'}</span>
           <button className="icon-btn" onClick={()=>setShowSettings(true)} title="Cài đặt">⚙</button>
           {screen==='game'
@@ -491,9 +495,9 @@ export default function App(){
         <div className="footer-meta">BÁCH'S CHESS <span>•</span> FROM CHESS MASTER <span>•</span> {history.length} plies</div>
         <div className="footer-credit">Made by <button type="button" onClick={()=>setShowCredits(true)} aria-label="Xem thông tin tác giả Phạm Gia Bách">Phạm Gia Bách</button></div>
       </footer>
-      {gameOver&&history.length>0&&<div className="game-review-backdrop">
+      {gameOver&&history.length>0&&showGameReview&&<div className="game-review-backdrop">
         <section className="game-review-dialog">
-          <button className="game-review-close" onClick={()=>setReview(false)} aria-label="Đóng">×</button>
+          <button className="game-review-close" onClick={()=>setShowGameReview(false)} aria-label="Đóng">×</button>
           <div className="eyebrow">BÁCH'S CHESS · GAME REVIEW</div>
           <h2>{game.isCheckmate()?(game.turn()===(playerSide==='white'?'w':'b')?'Bạn đã thua':'Bạn đã thắng'):'Ván đấu đã kết thúc'}</h2>
           <p className="game-review-result">{game.isCheckmate()?'Chiếu hết':game.isDraw()?'Hòa':'Kết thúc ván đấu'} · {history.length} nửa nước đi</p>{lastRatingResult&&<div className="rating-result-card"><div><span>ĐIỂM ELO SAU TRẬN</span><strong>{lastRatingResult.new_rating}</strong></div><b className={lastRatingResult.rating_change>=0?'rating-up':'rating-down'}>{lastRatingResult.rating_change>=0?'+':''}{lastRatingResult.rating_change} Elo</b><small>{account.session?'Đã lưu vào hồ sơ trực tuyến':'Đã lưu trên thiết bị này'} · Đối thủ {targetElo} Elo</small></div>}
@@ -503,10 +507,10 @@ export default function App(){
             <div><small>ĐEN ACCURACY</small><b>{accuracyFromLoss(blackLoss)}%</b></div>
           </div><div className="game-review-marks">{(['Best','Excellent','Good','Inaccuracy','Mistake','Blunder','Missed Win'] as Mark[]).map(m=><div key={m}><span>{m}</span><b>{counts('white',m)+counts('black',m)}</b></div>)}</div>
           <p className="game-review-note">Xem phân tích chi tiết để xem biểu đồ lợi thế, từng nước đi và nước tốt nhất của Stockfish.</p></>:<p>{analyzing?`Stockfish đang phân tích ${analysisProgress.done}/${analysisProgress.total} nước đi…`:'Đang chuẩn bị phân tích ván đấu.'}</p>}
-          <div className="game-review-actions"><button className="primary" onClick={()=>{setReview(false);setTab('analysis');setScreen('game');}}>Xem phân tích chi tiết →</button><button className="secondary" onClick={downloadPgn}>Tải PGN</button><button className="secondary" onClick={()=>newGame(playerSide,minutes)}>Chơi ván mới</button></div>
+          <div className="game-review-actions"><button className="primary" onClick={()=>{setShowGameReview(false);setReview(true);setReviewIndex(history.length);setTab('analysis');setScreen('game');}}>Xem phân tích chi tiết →</button><button className="secondary" onClick={downloadPgn}>Tải PGN</button><button className="secondary" onClick={()=>newGame(playerSide,minutes)}>Chơi ván mới</button></div>
         </section>
       </div>}
-      <AccountCenter open={account.accountOpen} onClose={()=>account.setAccountOpen(false)} session={account.session} profile={account.profile} rating={account.rating} gamesPlayed={account.gamesPlayed} busy={account.busy} notice={account.notice} configured={account.configured} onSignIn={account.signIn} onSignUp={account.signUp} onSignOut={account.signOut}/>
+      <AccountCenter open={account.accountOpen} onClose={()=>account.setAccountOpen(false)} session={account.session} profile={account.profile} rating={account.rating} gamesPlayed={account.gamesPlayed} busy={account.busy} notice={account.notice} configured={account.configured} onSignIn={account.signIn} onSignUp={account.signUp} onResendConfirmation={account.resendConfirmation} onSignOut={account.signOut}/>
       {showSettings&&<div className="credits-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowSettings(false);}}>
         <section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
           <button className="credits-close" type="button" onClick={()=>setShowSettings(false)} aria-label="Đóng">×</button>
@@ -517,6 +521,30 @@ export default function App(){
           <button className="primary full" onClick={()=>setShowSettings(false)}>Lưu cài đặt</button>
         </section>
       </div>}
+      {founderMode&&<section className="founder-mode-page" role="dialog" aria-modal="true" aria-labelledby="founder-mode-title">
+        <div className="founder-mode-shade"/>
+        <div className="founder-mode-top">
+          <div className="founder-mode-brand"><span>♞</span><div><b>BÁCH'S CHESS</b><small>FROM CHESS MASTER</small></div></div>
+          <button type="button" className="founder-mode-exit" onClick={()=>setFounderMode(false)}>← Quay lại hệ thống</button>
+        </div>
+        <div className="founder-mode-content">
+          <div className="founder-mode-copy">
+            <div className="founder-mode-kicker"><i/> GRANDMASTER · FOUNDER</div>
+            <p className="founder-mode-overline">GẶP GỠ CHỦ NHÂN HỆ THỐNG</p>
+            <h2 id="founder-mode-title">Phạm Gia <em>Bách</em></h2>
+            <div className="founder-mode-title-rule"/>
+            <h3>Đại kiện tướng cờ vua</h3>
+            <p className="founder-mode-description">Người đứng sau Bách's Chess — nơi niềm đam mê cờ vua gặp gỡ công nghệ, tư duy chiến lược và hành trình chinh phục những nước đi xuất sắc.</p>
+            <div className="founder-mode-signature"><span>CHESS · STRATEGY · INSPIRATION</span><b>PHẠM GIA BÁCH</b></div>
+            <div className="founder-mode-actions">
+              <button type="button" className="founder-mode-primary" onClick={()=>{setFounderMode(false);setScreen('setup');}}>Khám phá bàn cờ <span>↗</span></button>
+              <button type="button" className="founder-mode-secondary" onClick={()=>{setFounderMode(false);setShowCredits(true);}}>Thông tin hệ thống</button>
+            </div>
+          </div>
+          <div className="founder-mode-photo-caption"><span>THE MIND BEHIND THE MOVES</span><b>BÁCH'S CHESS</b></div>
+        </div>
+        <div className="founder-mode-footer"><span>© BÁCH'S CHESS</span><span>MADE BY <b>PHẠM GIA BÁCH</b></span><span>PLAY WITH PURPOSE.</span></div>
+      </section>}
       {showCredits&&<div className="credits-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowCredits(false);}}>
         <section className="credits-dialog" role="dialog" aria-modal="true" aria-labelledby="credits-title">
           <button className="credits-close" type="button" onClick={()=>setShowCredits(false)} aria-label="Đóng">×</button>
