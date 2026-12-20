@@ -4,6 +4,8 @@ import { Chessboard } from 'react-chessboard';
 import { CartesianGrid, Line, LineChart, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AcademyPage, OpeningExplorer } from './Academy';
 import { TacticalPuzzles } from './TacticalPuzzles';
+import { EndgameTraining } from './EndgameTraining';
+import { AIChessCoach, saveCoachGameRecord } from './AIChessCoach';
 import { AccountCenter } from './AccountCenter';
 import { useChessAccount } from './useChessAccount';
 
@@ -19,7 +21,7 @@ type EngineMode = 'quick' | 'standard' | 'deep' | 'maximum';
 type Variation = { multipv:number; cp:number|null; mate:number|null; pv:string; depth:number; nodes:number };
 type SearchResult = { bestmove:string; cp:number|null; mate:number|null; variations:Variation[]; depth:number; nodes:number };
 type SearchOptions = { multiPV?:number; threads?:number; hash?:number; skill?:number; limitStrength?:boolean; elo?:number; moveOverhead?:number };
-type AppScreen = 'home' | 'setup' | 'game' | 'lessons' | 'openings' | 'tactics' | 'grandmaster';
+type AppScreen = 'home' | 'setup' | 'game' | 'lessons' | 'openings' | 'tactics' | 'endgames' | 'coach' | 'grandmaster';
 type ChessLesson = { id:string; title:string; level:string; duration:string; description:string; instruction:string; fen:string; from:Square; to:Square; success:string; theory:string };
 const CHESS_LESSONS:ChessLesson[] = [
   {id:'pawn',title:'Quân Tốt: bước đi đầu tiên',level:'Nhập môn',duration:'3 phút',description:'Hiểu cách Tốt di chuyển và vì sao kiểm soát trung tâm quan trọng.',instruction:'Kéo Tốt trắng từ e2 lên e4. Tốt ở vị trí ban đầu có thể đi một hoặc hai ô về phía trước.',fen:'4k3/8/8/8/8/8/4P3/4K3 w - - 0 1',from:'e2',to:'e4',success:'Chính xác! Tốt đã chiếm trung tâm và mở đường phát triển cho các quân phía sau.',theory:'Tốt đi thẳng một ô. Từ vị trí ban đầu, nó có thể đi hai ô nếu cả hai ô phía trước đều trống. Tốt ăn chéo, không ăn thẳng.'},
@@ -332,6 +334,15 @@ export default function App(){
         setAnalysisProgress({done:i+1,total:snapshot.length});
         setMessage(`Đang phân tích ${i+1}/${snapshot.length} nước…`);
       }
+      const coachMoves=reviewed.filter(p=>p.mover===playerSide).map(p=>({mover:p.mover,mark:p.mark||'Good',loss:p.loss||0,san:p.san,best:p.best}));
+      if(coachMoves.length){
+        let coachResult:'win'|'draw'|'loss'|'unknown'='unknown';
+        if(game.isCheckmate()){const winner=game.turn()==='w'?'black':'white';coachResult=winner===playerSide?'win':'loss';}
+        else if(game.isDraw())coachResult='draw';
+        else if(gameFinished&&message.includes('hết giờ')){const loser:Side=message.startsWith('Trắng')?'white':'black';coachResult=loser===playerSide?'loss':'win';}
+        else if(gameFinished&&message.includes('xin thua'))coachResult='loss';
+        saveCoachGameRecord({id:String(Date.now()),playedAt:new Date().toISOString(),botElo:targetElo,playerSide,result:coachResult,pgn:game.pgn(),moves:coachMoves});
+      }
       setReview(true);setReviewIndex(snapshot.length);setMessage('Phân tích hoàn tất. Chọn một nước đi để xem đánh giá.');
     }catch(e){setMessage(`Phân tích bị gián đoạn: ${e instanceof Error?e.message:String(e)}. Các nước đã phân tích vẫn được giữ lại.`);}
     finally{setAnalyzing(false);}
@@ -399,6 +410,8 @@ export default function App(){
         <button className={`nav ${screen==='lessons'?'active':''}`} onClick={()=>setScreen('lessons')}>♜ <span>Bài học cờ vua</span></button>
         <button className={`nav ${screen==='openings'?'active':''}`} onClick={()=>setScreen('openings')}>⌘ <span>Thư viện khai cuộc</span></button>
         <button className={`nav ${screen==='tactics'?'active':''}`} onClick={()=>setScreen('tactics')}>✧ <span>TACTICAL LAB</span></button>
+        <button className={`nav ${screen==='endgames'?'active':''}`} onClick={()=>setScreen('endgames')}>♜ <span>Endgame Training</span></button>
+        <button className={`nav ${screen==='coach'?'active':''}`} onClick={()=>setScreen('coach')}>✦ <span>AI Chess Coach</span></button>
         <button className="nav" onClick={goToGameAnalysis}>⌁ <span>Phân tích ván cờ</span></button>
         <button className={`nav ${screen==='grandmaster'?'active':''}`} onClick={()=>setScreen('grandmaster')}>♛ <span>Giới thiệu Phạm Gia Bách</span></button>
       </nav>
@@ -413,7 +426,7 @@ export default function App(){
         <div className="brand-lockup">
           <div className="brand-emblem">♞</div>
           <div><div className="eyebrow">BÁCH'S CHESS <span className="from-master">· FROM CHESS MASTER</span></div>
-            <h1>{screen==='home'?appName:screen==='grandmaster'?'Giới thiệu Đại kiện tướng':screen==='setup'?'Thiết lập ván đấu':screen==='lessons'?'Chess Academy':screen==='openings'?'Opening Explorer':screen==='tactics'?'Tactical Lab':'Ván đấu với Stockfish'}</h1>
+            <h1>{screen==='home'?appName:screen==='grandmaster'?'Giới thiệu Đại kiện tướng':screen==='endgames'?'Endgame Training':screen==='coach'?'AI Chess Coach':screen==='setup'?'Thiết lập ván đấu':screen==='lessons'?'Chess Academy':screen==='openings'?'Opening Explorer':screen==='tactics'?'Tactical Lab':'Ván đấu với Stockfish'}</h1>
           </div>
         </div>
         <div className="top-actions">
@@ -575,6 +588,12 @@ export default function App(){
 
       {screen==='lessons'&&<AcademyPage/>}
       {screen==='tactics'&&<TacticalPuzzles/>}
+      {screen==='endgames'&&<EndgameTraining
+        engineReady={ready}
+        onAnalyze={fen=>search(fen,Math.max(12,engineConfig.depth),engineConfig.time,{...engineOptions,multiPV:3})}
+        onPracticeWithBot={fen=>{const g=new Chess(fen);setGame(g);gameRef.current=g;setHistory([]);historyRef.current=[];setGameFinished(false);setShowGameReview(false);setReview(false);setReviewIndex(0);setAnalysis([]);setEvalPoints([]);setActive(true);setPlayerSide(g.turn()==='w'?'white':'black');setMinutes(0);setRemaining({white:0,black:0});setScreen('game');setTab('moves');setMessage('Đã nạp thế cờ tàn cuộc. Bạn đi trước theo lượt trong FEN.');}}
+      />}
+      {screen==='coach'&&<AIChessCoach onTactics={()=>setScreen('tactics')} onEndgames={()=>setScreen('endgames')} onAnalysis={goToGameAnalysis}/>}
       {screen==='openings'&&<OpeningExplorer onAnalyze={(fen)=>{const g=new Chess(fen);setGame(g);gameRef.current=g;setGameFinished(false);setHistory([]);historyRef.current=[];setAnalysis([]);setEvalPoints([]);setReview(false);setReviewIndex(0);setPlayerSide(g.turn()==='w'?'white':'black');setActive(true);setScreen('game');setTab('moves');setMessage('Đã tải thế cờ từ Opening Explorer. Nhấn Hint để phân tích nước tốt nhất.');}}/>}
 
       {screen==='game'&&<>
