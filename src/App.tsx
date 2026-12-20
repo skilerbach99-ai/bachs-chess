@@ -119,7 +119,7 @@ function uciLineToSan(fen:string,line:string,maxPlies=12){
   try{
     const position=new Chess(fen);
     const sans:string[]=[];
-    for(const token of line.trim().split(/\\s+/).slice(0,maxPlies)){
+    for(const token of line.trim().split(/\s+/).slice(0,maxPlies)){
       if(!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(token))break;
       const move=position.move({from:token.slice(0,2) as Square,to:token.slice(2,4) as Square,promotion:(token[4]||'q') as 'q'|'r'|'b'|'n'});
       if(!move)break;
