@@ -1,0 +1,6 @@
+Bach's Chess includes the Stockfish.js 19 Lite single-threaded WebAssembly build.
+
+Upstream Stockfish.js: https://github.com/nmrugg/stockfish.js
+Upstream Stockfish engine: https://github.com/official-stockfish/Stockfish
+This distribution is licensed under GNU General Public License version 3 (GPL-3.0).
+The Lite build uses a smaller neural network than the Full build. See COPYING.txt.
