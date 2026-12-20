@@ -284,3 +284,60 @@
 
 .mark-dot.missed-win{background:#d95f54}.mark-text.missed-win{color:#d15e53}.mark-text.excellent{color:#5c9fcf}.mark-text.good{color:#789a82}
 .review-mark.missed-win{background:#c46f3030;color:#ffb86e}
+
+/* Named Stockfish opponents */
+.bot-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.bot-profile-card{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;min-height:178px;padding:12px;border:1px solid #e1e9df;border-radius:11px;background:linear-gradient(145deg,#fbfdf9,#f4f8f1);color:#425444;text-align:left;cursor:pointer;transition:border-color .18s,box-shadow .18s,transform .18s}
+.bot-profile-card:hover{border-color:#9dbb91;transform:translateY(-1px);box-shadow:0 7px 18px rgba(49,81,49,.08)}
+.bot-profile-card.selected{border-color:#67935e;background:linear-gradient(145deg,#eef7e9,#e4f0df);box-shadow:inset 0 0 0 1px #67935e,0 8px 18px rgba(52,99,49,.09)}
+.bot-profile-top{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px}
+.bot-profile-avatar{display:grid;place-items:center;width:33px;height:33px;border-radius:9px;background:#e3ecdf;color:#3e6744;font-size:21px}
+.bot-profile-elo{color:#3a6140;font:800 15px Manrope;font-variant-numeric:tabular-nums}
+.bot-profile-elo small{color:#8b9b8c;font-size:7px;letter-spacing:1px}
+.bot-profile-card>strong{color:#2f4835;font:800 11px Manrope}
+.bot-profile-title{color:#7e907f;font-size:8px;font-weight:800}
+.bot-profile-description{min-height:29px;color:#778578;font-size:8px;line-height:1.45}
+.bot-profile-time{margin-top:auto;color:#60765f;font-size:8px;font-weight:800}
+.bot-profile-check{position:absolute;top:7px;right:7px;padding:4px 6px;border-radius:5px;background:#d7e9cf;color:#3e783e;font-size:7px;font-weight:900}
+.bot-select-card .step-heading{margin-bottom:13px}
+.bot-select-card .elo-note{padding:8px 9px;border-radius:7px;background:#f5f8f2;line-height:1.55}
+.dark .bot-profile-card{border-color:#394b3d;background:linear-gradient(145deg,#243429,#1d2b22);color:#dce8dc}
+.dark .bot-profile-card>strong{color:#e1eee0}
+.dark .bot-profile-card.selected{border-color:#83b77b;background:linear-gradient(145deg,#314832,#263b2a)}
+.dark .bot-profile-avatar{background:#314633;color:#b5daa7}
+.dark .bot-profile-elo{color:#c4e1b7}
+.dark .bot-profile-title,.dark .bot-profile-description{color:#a2b4a3}
+.dark .bot-profile-time{color:#b5d4aa}
+.dark .bot-profile-check{background:#345536;color:#c9edbe}
+.dark .bot-select-card .elo-note{background:#202f25;color:#9db09e}
+/* Chess.com-style move suggestion */
+.hint-box.chesscom-hint-box{display:block;margin:13px 0;padding:13px 14px;border:1px solid #cbdcc4;border-radius:11px;background:linear-gradient(145deg,#f2f8ed,#e9f2e4);color:#304632}
+.hint-box-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:9px;border-bottom:1px solid #d9e6d2}
+.hint-box-heading>div{display:grid;gap:3px}
+.hint-box-heading small,.hint-best-move small{color:#7d9279;font-size:7px;font-weight:900;letter-spacing:1.3px}
+.hint-box-heading b{color:#385d39;font:800 12px Manrope}
+.hint-box-heading>span{padding:5px 8px;border-radius:6px;background:#d8ead0;color:#3e7540;font:900 12px Manrope}
+.hint-best-move{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0}
+.hint-best-move>div{display:grid;gap:4px;min-width:0}
+.hint-best-move strong{color:#315f37;font:900 21px Manrope}
+.hint-best-move span{color:#647664;font-size:8px;line-height:1.5}
+.hint-best-move button{flex:none;border:1px solid #60935a;border-radius:7px;padding:8px 10px;background:linear-gradient(110deg,#5f9856,#3f7a43);color:white;font-size:8px;font-weight:900;cursor:pointer}
+.hint-best-move button:disabled{opacity:.4;cursor:not-allowed}
+.hint-engine-meta{padding:7px 0;border-top:1px solid #d9e6d2;color:#81937f;font-size:7px;font-weight:800;letter-spacing:.4px}
+.hint-variation{display:grid;grid-template-columns:24px minmax(0,1fr) 50px;gap:8px;align-items:center;padding:7px 0;border-top:1px solid #dce8d6}
+.hint-variation b{color:#81967d;font-size:8px}
+.hint-variation span{overflow-wrap:anywhere;color:#3f5842;font-size:8px;font-weight:700;line-height:1.45}
+.hint-variation em{color:#4b7949;font-size:8px;font-style:normal;font-weight:900;text-align:right}
+.dark .hint-box.chesscom-hint-box{border-color:#405b42;background:linear-gradient(145deg,#253b2a,#1d3023);color:#e1eee0}
+.dark .hint-box-heading{border-color:#405740}
+.dark .hint-box-heading small,.dark .hint-best-move small,.dark .hint-engine-meta{color:#9bb39a}
+.dark .hint-box-heading b,.dark .hint-best-move strong{color:#c8e7bc}
+.dark .hint-box-heading>span{background:#37573a;color:#c7e7ba}
+.dark .hint-best-move span{color:#b5cbb2}
+.dark .hint-best-move button{border-color:#77a871;background:linear-gradient(110deg,#568b50,#3c6f40)}
+.dark .hint-engine-meta,.dark .hint-variation{border-color:#405740}
+.dark .hint-variation span{color:#d0e0cd}
+.dark .hint-variation em{color:#a8d19c}
+@media(max-width:900px){.bot-profile-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.bot-profile-card{min-height:168px}}
+@media(max-width:650px){.bot-profile-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bot-profile-card{min-height:170px;padding:10px}.hint-best-move{align-items:flex-start;flex-direction:column}.hint-best-move button{width:100%}}
+@media(max-width:390px){.bot-profile-grid{grid-template-columns:1fr}.bot-profile-card{min-height:145px}}
