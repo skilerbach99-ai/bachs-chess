@@ -334,20 +334,20 @@ export default function App(){
   useEffect(()=>{
     if(history.length===0)return;
     try{
-      localStorage.setItem('bach-chess-last-game-v1',JSON.stringify({pgn,fen:game.fen(),history,playerSide,botElo:targetElo,minutes,remaining,finished:gameFinished||game.isGameOver(),savedAt:new Date().toISOString()}));
+      localStorage.setItem('bach-chess-last-game-v1',JSON.stringify({pgn,fen:game.fen(),history,playerSide,botElo:targetElo,minutes,remaining,finished:gameFinished||game.isGameOver(),externalGame,importedGameLabel,savedAt:new Date().toISOString()}));
       setSavedGameAvailable(true);
     }catch(error){console.warn('Không thể tự động lưu ván cờ.',error);}
-  },[pgn,game,history,playerSide,targetElo,minutes,remaining,gameFinished]);
+  },[pgn,game,history,playerSide,targetElo,minutes,remaining,gameFinished,externalGame,importedGameLabel]);
 
-  const importFen=()=>{try{const g=new Chess(fenInput.trim());setGame(g);gameRef.current=g;setGameFinished(false);setHistory([]);historyRef.current=[];setAnalysis([]);setEvalPoints([]);setReview(false);setActive(true);setMessage('Đã tải thế cờ FEN.');setShowFen(false);}catch{setMessage('FEN không hợp lệ.');}};
+  const importFen=()=>{try{const g=new Chess(fenInput.trim());setExternalGame(false);setImportedGameLabel('');setGame(g);gameRef.current=g;setGameFinished(false);setHistory([]);historyRef.current=[];setAnalysis([]);setEvalPoints([]);setReview(false);setActive(true);setMessage('Đã tải thế cờ FEN.');setShowFen(false);}catch{setMessage('FEN không hợp lệ.');}};
   const downloadPgn=()=>{const blob=new Blob([pgn],{type:'application/x-chess-pgn'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='chess-master-ai.pgn';a.click();URL.revokeObjectURL(url);};
 
   const resumeSavedGame=()=>{
     try{
       const raw=localStorage.getItem('bach-chess-last-game-v1');if(!raw)throw new Error('Không có ván cờ đã lưu.');
-      const saved=JSON.parse(raw) as {fen:string;history:Ply[];playerSide:Side;minutes:number;remaining:{white:number;black:number};finished:boolean};
+      const saved=JSON.parse(raw) as {fen:string;history:Ply[];playerSide:Side;minutes:number;remaining:{white:number;black:number};finished:boolean;externalGame?:boolean;importedGameLabel?:string};
       const restored=new Chess(saved.fen);if(!Array.isArray(saved.history))throw new Error('Dữ liệu lịch sử ván cờ không hợp lệ.');
-      setGame(restored);gameRef.current=restored;setHistory(saved.history);historyRef.current=saved.history;
+      setExternalGame(Boolean(saved.externalGame));setImportedGameLabel(saved.importedGameLabel||'');setGame(restored);gameRef.current=restored;setHistory(saved.history);historyRef.current=saved.history;
       setPlayerSide(saved.playerSide||'white');setMinutes(Number(saved.minutes)||0);setRemaining(saved.remaining||{white:0,black:0});
       const finished=Boolean(saved.finished||restored.isGameOver());setGameFinished(finished);setActive(!finished);
       setReview(false);setReviewIndex(saved.history.length);setShowGameReview(false);setReviewAutoStarted(false);setAnalysis([]);setEvalPoints([]);
@@ -578,16 +578,16 @@ export default function App(){
       {screen==='endgames'&&<EndgameTraining
         engineReady={ready}
         onAnalyze={fen=>search(fen,Math.max(12,engineConfig.depth),engineConfig.time,{...engineOptions,multiPV:3})}
-        onPracticeWithBot={fen=>{const g=new Chess(fen);setGame(g);gameRef.current=g;setHistory([]);historyRef.current=[];setGameFinished(false);setShowGameReview(false);setReview(false);setReviewIndex(0);setAnalysis([]);setEvalPoints([]);setActive(true);setPlayerSide(g.turn()==='w'?'white':'black');setMinutes(0);setRemaining({white:0,black:0});setScreen('game');setTab('moves');setMessage('Đã nạp thế cờ tàn cuộc. Bạn đi trước theo lượt trong FEN.');}}
+        onPracticeWithBot={fen=>{const g=new Chess(fen);setExternalGame(false);setImportedGameLabel('');setGame(g);gameRef.current=g;setHistory([]);historyRef.current=[];setGameFinished(false);setShowGameReview(false);setReview(false);setReviewIndex(0);setAnalysis([]);setEvalPoints([]);setActive(true);setPlayerSide(g.turn()==='w'?'white':'black');setMinutes(0);setRemaining({white:0,black:0});setScreen('game');setTab('moves');setMessage('Đã nạp thế cờ tàn cuộc. Bạn đi trước theo lượt trong FEN.');}}
       />}
       {screen==='coach'&&<AIChessCoach onTactics={()=>setScreen('tactics')} onEndgames={()=>setScreen('endgames')} onAnalysis={goToGameAnalysis}/>}
       {screen==='chesscom'&&<ChessComArchive onImportGame={importChessComGame}/>}
 
-      {screen==='openings'&&<OpeningExplorer onAnalyze={(fen)=>{const g=new Chess(fen);setGame(g);gameRef.current=g;setGameFinished(false);setHistory([]);historyRef.current=[];setAnalysis([]);setEvalPoints([]);setReview(false);setReviewIndex(0);setPlayerSide(g.turn()==='w'?'white':'black');setActive(true);setScreen('game');setTab('moves');setMessage('Đã tải thế cờ từ Opening Explorer. Nhấn Hint để phân tích nước tốt nhất.');}}/>}
+      {screen==='openings'&&<OpeningExplorer onAnalyze={(fen)=>{const g=new Chess(fen);setExternalGame(false);setImportedGameLabel('');setGame(g);gameRef.current=g;setGameFinished(false);setHistory([]);historyRef.current=[];setAnalysis([]);setEvalPoints([]);setReview(false);setReviewIndex(0);setPlayerSide(g.turn()==='w'?'white':'black');setActive(true);setScreen('game');setTab('moves');setMessage('Đã tải thế cờ từ Opening Explorer. Nhấn Hint để phân tích nước tốt nhất.');}}/>}
 
       {screen==='game'&&<>
         {showFen&&<div className="fen-panel"><input value={fenInput} onChange={e=>setFenInput(e.target.value)} placeholder="Dán chuỗi FEN vào đây…"/><button className="primary" onClick={importFen}>Tải FEN</button></div>}
-        <div className="game-top-strip"><button className="back-link" onClick={()=>setScreen('setup')}>← Đổi thời gian / Elo</button><div className="game-top-badges"><span>STOCKFISH BOT</span><b>{targetElo} ELO</b><span>{minutes===0?'Không giới hạn':`${minutes} phút`}</span></div></div>
+        <div className="game-top-strip"><button className="back-link" onClick={()=>setScreen('setup')}>← Đổi thời gian / Elo</button><div className="game-top-badges"><span>{externalGame?'CHESS.COM GAME':'STOCKFISH BOT'}</span><b>{externalGame?'IMPORTED PGN':`${targetElo} ELO`}</b><span>{externalGame?importedGameLabel:(minutes===0?'Không giới hạn':`${minutes} phút`)}</span></div></div>
         <div className="workspace game-workspace"><section className="play-area"><div className="game-meta"><div className="player-card"><div className="avatar bot">♞</div><div><b>Stockfish Bot</b><small>{targetElo} Elo · {levels[level-1]}</small></div><span className="rating">AI</span></div><div className="game-state"><span className="state-dot"/>{status}</div></div>
           <div className="board-wrap"><div className="clock-row"><div className={`clock ${game.turn()==='b'&&!review?'running':''}`}><span>♚ ĐEN</span><b>{minutes?clock(remaining.black):'∞'}</b></div><span className="board-coord">BÁCH'S CHESS</span></div><div className="board"><Chessboard options={{position:shownFen,boardOrientation,onPieceDrop,allowDragging:!review&&active&&!thinking&&!gameOver,animationDurationInMs:180,showNotation,squareStyles:boardSquareStyles,arrows:bestMoveArrow,boardStyle:{borderRadius:'7px',boxShadow:'0 14px 40px rgba(0,0,0,.18)'},darkSquareStyle:{backgroundColor:boardTheme==='classic'?'#77966d':boardTheme==='blue'?'#5f7f9b':boardTheme==='walnut'?'#9a6848':boardTheme==='mono'?'#777':'#6d8f83'},lightSquareStyle:{backgroundColor:boardTheme==='classic'?'#ebecd0':boardTheme==='blue'?'#e6edf2':boardTheme==='walnut'?'#ead8bd':boardTheme==='mono'?'#e8e8e8':'#dcebe4'}}}/></div><div className="clock-row bottom"><div className={`clock ${game.turn()==='w'&&!review?'running':''}`}><span>♔ TRẮNG · BẠN</span><b>{minutes?clock(remaining.white):'∞'}</b></div><span className="board-coord">{game.isCheck()?'CHECK':'YOUR MOVE'}</span></div></div>
           <div className="board-actions"><button className="secondary" onClick={()=>setFlipped(v=>!v)}>⇅ Xoay bàn cờ</button><button className="secondary" onClick={()=>void toggleFullscreen()}>⛶ Toàn màn hình</button><button className="secondary" onClick={()=>setShowNotation(v=>!v)}>{showNotation?'Ẩn tọa độ':'Hiện tọa độ'}</button><button className="secondary" onClick={askHint} disabled={!active||thinking||gameOver}>✦ Hint</button><button className="secondary" onClick={downloadPgn}>⇩ Export PGN</button><button className="secondary" onClick={()=>{setActive(false);setGameFinished(true);setMessage('Bạn đã xin thua.');playSound('end');}}>⚑ Resign</button><button className="secondary" onClick={()=>setMessage('Đề nghị hòa đã được ghi nhận (chế độ Bot đơn máy không có đối thủ để chấp thuận).')}>＝ Draw</button></div>
