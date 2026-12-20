@@ -236,9 +236,11 @@ function getPositionMetrics(position:Chess){
 
 export default function App(){
   const account = useChessAccount();
+  const openAccount=(mode:'signin'|'signup')=>{setAccountInitialMode(mode);account.setAccountOpen(true);};
   const ratedGameRef = useRef('');
   const [lastRatingResult, setLastRatingResult] = useState<{old_rating:number;new_rating:number;rating_change:number;games_played:number;result:number}|null>(null);
   const [screen,setScreen]=useState<AppScreen>(getInitialAppScreen);
+  const [accountInitialMode,setAccountInitialMode]=useState<'signin'|'signup'>('signup');
   const [savedGameAvailable,setSavedGameAvailable]=useState(()=>Boolean(localStorage.getItem('bach-chess-last-game-v1')));
   const [externalGame,setExternalGame]=useState(false);
   const [importedGameLabel,setImportedGameLabel]=useState('');
@@ -682,7 +684,10 @@ export default function App(){
           </div>
         </div>
         <div className="top-actions">
-          <button className="account-top-button" type="button" onClick={()=>account.setAccountOpen(true)}>{account.session?'♞ '+(account.profile?.display_name||'Hồ sơ'):'♙ Tài khoản'} <b>{account.rating}</b></button><button className="top-credit" type="button" onClick={()=>setShowCredits(true)}>Made by <strong>Phạm Gia Bách</strong></button>
+          {account.session
+            ? <button className="account-top-button" type="button" onClick={()=>openAccount('signin')}>♞ {account.profile?.display_name||'Hồ sơ'} <b>{account.rating} Elo</b></button>
+            : <div className="account-entry-actions"><button type="button" className="account-login-top" onClick={()=>openAccount('signin')}>Đăng nhập</button><button type="button" className="account-register-top" onClick={()=>openAccount('signup')}>Đăng ký miễn phí</button></div>}
+          <button className="top-credit" type="button" onClick={()=>setShowCredits(true)}>Made by <strong>Phạm Gia Bách</strong></button>
           <span className="live-pill"><i/> ENGINE {ready?'READY':'LOADING'}</span>
           <button className="icon-btn" onClick={()=>setShowSettings(true)} title="Cài đặt">⚙</button>
           {screen==='game'
@@ -699,7 +704,7 @@ export default function App(){
             <div className="hero-from">FROM CHESS MASTER</div>
             <h2>Xuất phát hơi ngu,<br/><span>biến thành thiên tài.</span></h2>
             <p>Mỗi ván cờ là một bài học. Chơi với Stockfish, hiểu từng nước đi và tiến bộ theo nhịp của bạn.</p>
-            <div className="hero-actions"><button className="primary hero-primary" onClick={()=>setScreen('setup')}>Bắt đầu chơi <span>→</span></button><button className="secondary hero-secondary" onClick={()=>setScreen('lessons')}>Khám phá bài học</button></div>
+            <div className="hero-actions"><button className="primary hero-primary" onClick={()=>setScreen('setup')}>Bắt đầu chơi <span>→</span></button><button className="secondary hero-secondary" onClick={()=>setScreen('lessons')}>Khám phá bài học</button>{!account.session&&<><button className="hero-auth-link" onClick={()=>openAccount('signup')}>Tạo tài khoản để lưu Elo</button><button className="hero-auth-link" onClick={()=>openAccount('signin')}>Đã có tài khoản? Đăng nhập</button></>}</div>
           </div>
           <div className="hero-art" aria-hidden="true">
             <div className="hero-orbit orbit-one"/><div className="hero-orbit orbit-two"/>
@@ -990,7 +995,7 @@ export default function App(){
           <button className="primary full" disabled={account.busy} onClick={()=>void account.signOut()}>{account.busy?'Đang đăng xuất…':'Đăng xuất'}</button>
         </section>
       </div>}
-      <AccountCenter open={account.accountOpen} onClose={()=>account.setAccountOpen(false)} session={account.session} profile={account.profile} rating={account.rating} gamesPlayed={account.gamesPlayed} busy={account.busy} notice={account.notice} configured={account.configured} onSignIn={account.signIn} onSignUp={account.signUp} onResendConfirmation={account.resendConfirmation} onSignOut={account.signOut}/>
+      <AccountCenter open={account.accountOpen} initialMode={accountInitialMode} onClose={()=>account.setAccountOpen(false)} session={account.session} profile={account.profile} rating={account.rating} gamesPlayed={account.gamesPlayed} busy={account.busy} notice={account.notice} configured={account.configured} onSignIn={account.signIn} onSignUp={account.signUp} onResendConfirmation={account.resendConfirmation} onSignOut={account.signOut}/>
       {showSettings&&<div className="credits-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowSettings(false);}}>
         <section className="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
           <button className="credits-close" type="button" onClick={()=>setShowSettings(false)} aria-label="Đóng">×</button>
