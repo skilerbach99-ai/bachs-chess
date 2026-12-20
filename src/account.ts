@@ -146,23 +146,23 @@ async function adminRpc<T>(session:ChessSession,name:string,body:Record<string,u
   return await request('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(body)},session.access_token) as T;
 }
 export async function checkChessAdmin(session:ChessSession):Promise<boolean>{
-  const value=await adminRpc<boolean>('admin_is_current_user');
+  const value=await adminRpc<boolean>(session,'admin_is_current_user');
   return value===true;
 }
 export async function fetchAdminUsers(session:ChessSession):Promise<AdminUser[]>{
-  return await adminRpc<AdminUser[]>('admin_list_users');
+  return await adminRpc<AdminUser[]>(session,'admin_list_users');
 }
 export async function fetchAdminAudit(session:ChessSession,limit=50):Promise<AdminAuditEntry[]>{
-  return await adminRpc<AdminAuditEntry[]>('admin_list_audit',{p_limit:limit});
+  return await adminRpc<AdminAuditEntry[]>(session,'admin_list_audit',{p_limit:limit});
 }
 export async function adminAdjustElo(session:ChessSession,userId:string,delta:number,reason:string){
   return await adminRpc<{user_id:string;old_rating:number;new_rating:number;rating_change:number;reason:string}>(
-    'admin_adjust_user_elo',{p_target_user_id:userId,p_delta:delta,p_reason:reason}
+    session,'admin_adjust_user_elo',{p_target_user_id:userId,p_delta:delta,p_reason:reason}
   );
 }
 export async function adminSetBan(session:ChessSession,userId:string,banned:boolean,reason:string){
   return await adminRpc<{user_id:string;was_banned:boolean;is_banned:boolean;reason:string}>(
-    'admin_set_user_ban',{p_target_user_id:userId,p_banned:banned,p_reason:reason}
+    session,'admin_set_user_ban',{p_target_user_id:userId,p_banned:banned,p_reason:reason}
   );
 }
 export async function submitRatedGame(session: ChessSession, game: RatedGameResult) {
