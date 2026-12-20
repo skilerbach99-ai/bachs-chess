@@ -1,0 +1,73 @@
+import { useCallback, useEffect, useState } from 'react';
+import { accountConfigured, consumeAuthCallback, fetchChessProfile, getGuestRating, getStoredSession, recordGuestGame, refreshAccountSession, signInAccount, signOutAccount, signUpAccount, submitRatedGame, type ChessProfile, type ChessSession, type RatedGameResult } from './account';
+
+export function useChessAccount() {
+  const [session, setSession] = useState<ChessSession | null>(() => getStoredSession());
+  const [profile, setProfile] = useState<ChessProfile | null>(null);
+  const [guestRating, setGuestRating] = useState(getGuestRating);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  const reloadProfile = useCallback(async (active: ChessSession) => {
+    const valid = await refreshAccountSession(active);
+    setSession(valid);
+    const next = await fetchChessProfile(valid);
+    setProfile(next);
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const callbackSession = await consumeAuthCallback();
+        const activeSession = callbackSession || session;
+        if (!activeSession || !accountConfigured) return;
+        const valid = await refreshAccountSession(activeSession);
+        const nextProfile = await fetchChessProfile(valid);
+        if (alive) { setSession(valid); setProfile(nextProfile); }
+      } catch {
+        if (alive) { setSession(null); setProfile(null); }
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  const signIn = useCallback(async (email: string, password: string) => {
+    setBusy(true); setNotice('');
+    try { const next = await signInAccount(email, password); setSession(next); await reloadProfile(next); setNotice('Đăng nhập thành công. Hồ sơ và Elo đã được đồng bộ.'); }
+    catch (e) { setNotice(e instanceof Error ? e.message : 'Không thể đăng nhập.'); throw e; }
+    finally { setBusy(false); }
+  }, [reloadProfile]);
+
+  const signUp = useCallback(async (email: string, password: string, name: string) => {
+    setBusy(true); setNotice('');
+    try {
+      const response = await signUpAccount(email, password, name);
+      if (response.session) { setSession(response.session); await reloadProfile(response.session); setNotice('Tạo tài khoản thành công!'); }
+      else setNotice('Tài khoản đã được tạo. Hãy mở email để xác nhận, sau đó đăng nhập.');
+      return response;
+    } catch (e) { setNotice(e instanceof Error ? e.message : 'Không thể tạo tài khoản.'); throw e; }
+    finally { setBusy(false); }
+  }, [reloadProfile]);
+
+  const signOut = useCallback(async () => {
+    setBusy(true);
+    try { await signOutAccount(session); setSession(null); setProfile(null); setNotice('Đã đăng xuất.'); }
+    finally { setBusy(false); }
+  }, [session]);
+
+  const recordGame = useCallback(async (game: RatedGameResult) => {
+    if (session && accountConfigured) {
+      const valid = await refreshAccountSession(session); setSession(valid);
+      const ratingResult = await submitRatedGame(valid, game);
+      try { const nextProfile = await fetchChessProfile(valid); setProfile(nextProfile); } catch { /* The Elo RPC is already committed; keep its result visible even if profile refresh is temporarily unavailable. */ }
+      return ratingResult;
+    }
+    const result = recordGuestGame(game); setGuestRating(result.new_rating); return result;
+  }, [session]);
+
+  const rating = profile?.rating ?? guestRating;
+  const gamesPlayed = profile?.games_played ?? Number(localStorage.getItem('bachs-chess-guest-games-v1') || 0);
+  return { session, profile, rating, gamesPlayed, accountOpen, setAccountOpen, busy, notice, setNotice, signIn, signUp, signOut, recordGame, configured: accountConfigured };
+}

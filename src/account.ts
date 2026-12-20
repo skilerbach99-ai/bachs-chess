@@ -1,0 +1,120 @@
+export type ChessSession = {
+  access_token: string;
+  refresh_token: string;
+  expires_at?: number;
+  user: { id: string; email?: string; user_metadata?: { display_name?: string } };
+};
+
+export type ChessProfile = {
+  id: string;
+  display_name: string;
+  rating: number;
+  games_played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+};
+
+export type RatedGameResult = {
+  result: 0 | 0.5 | 1;
+  botElo: number;
+  pgn: string;
+  accuracy?: number | null;
+};
+
+const URL = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
+const SESSION_KEY = 'bachs-chess-auth-session-v1';
+const GUEST_RATING_KEY = 'bachs-chess-guest-rating-v1';
+const GUEST_GAMES_KEY = 'bachs-chess-guest-games-v1';
+
+export const accountConfigured = Boolean(URL && KEY);
+export const getStoredSession = (): ChessSession | null => {
+  try { const raw = localStorage.getItem(SESSION_KEY); return raw ? JSON.parse(raw) as ChessSession : null; }
+  catch { return null; }
+};
+const saveSession = (session: ChessSession | null) => {
+  if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  else localStorage.removeItem(SESSION_KEY);
+};
+const headers = (token?: string) => ({ apikey: KEY, Authorization: `Bearer ${token || KEY}`, 'Content-Type': 'application/json' });
+
+async function request(path: string, init: RequestInit = {}, token?: string) {
+  if (!accountConfigured) throw new Error('Tài khoản trực tuyến chưa được cấu hình. Cần kết nối Supabase trước khi đăng ký.');
+  const response = await fetch(`${URL}${path}`, { ...init, headers: headers(token) });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.msg || body.message || body.error_description || body.error || `Yêu cầu thất bại (${response.status})`);
+  return body;
+}
+
+
+export async function consumeAuthCallback(): Promise<ChessSession | null> {
+  if (typeof window === 'undefined' || !window.location.hash) return null;
+  const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const accessToken = params.get('access_token');
+  const refreshToken = params.get('refresh_token');
+  if (!accessToken || !refreshToken) return null;
+  const error = params.get('error_description');
+  if (error) throw new Error(decodeURIComponent(error.replace(/\+/g, ' ')));
+  const user = await request('/auth/v1/user', { method: 'GET' }, accessToken);
+  const session: ChessSession = { access_token: accessToken, refresh_token: refreshToken, expires_at: Math.floor(Date.now() / 1000) + Number(params.get('expires_in') || 3600), user };
+  saveSession(session);
+  window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+  return session;
+}
+
+export async function signUpAccount(email: string, password: string, displayName: string) {
+  const data = await request('/auth/v1/signup', { method: 'POST', body: JSON.stringify({ email, password, data: { display_name: displayName } }) });
+  if (data.access_token) {
+    const session: ChessSession = { ...data, expires_at: Math.floor(Date.now() / 1000) + (data.expires_in || 3600) };
+    saveSession(session); return { session, confirmationRequired: false };
+  }
+  return { session: null, confirmationRequired: true };
+}
+
+export async function signInAccount(email: string, password: string) {
+  const data = await request('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) });
+  const session: ChessSession = { ...data, expires_at: Math.floor(Date.now() / 1000) + (data.expires_in || 3600) };
+  saveSession(session); return session;
+}
+
+export async function refreshAccountSession(session: ChessSession): Promise<ChessSession> {
+  if (session.expires_at && session.expires_at > Math.floor(Date.now() / 1000) + 90) return session;
+  const data = await request('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: session.refresh_token }) });
+  const next: ChessSession = { ...data, expires_at: Math.floor(Date.now() / 1000) + (data.expires_in || 3600) };
+  saveSession(next); return next;
+}
+
+export async function signOutAccount(session: ChessSession | null) {
+  try { if (session && accountConfigured) await request('/auth/v1/logout', { method: 'POST' }, session.access_token); }
+  finally { saveSession(null); }
+}
+
+export async function fetchChessProfile(session: ChessSession): Promise<ChessProfile> {
+  const rows = await request(`/rest/v1/profiles?id=eq.${encodeURIComponent(session.user.id)}&select=*`, {}, session.access_token);
+  if (!rows?.[0]) throw new Error('Chưa tìm thấy hồ sơ người chơi. Hãy chạy tệp SQL thiết lập cơ sở dữ liệu.');
+  return rows[0] as ChessProfile;
+}
+
+export async function submitRatedGame(session: ChessSession, game: RatedGameResult) {
+  const result = await request('/rest/v1/rpc/record_chess_match', {
+    method: 'POST',
+    body: JSON.stringify({ p_result: game.result, p_bot_elo: game.botElo, p_pgn: game.pgn, p_accuracy: game.accuracy ?? null, p_engine_version: 'Stockfish 19 Lite' })
+  }, session.access_token);
+  return result as { old_rating: number; new_rating: number; rating_change: number; games_played: number; result: number };
+}
+
+export function getGuestRating() {
+  const value = Number(localStorage.getItem(GUEST_RATING_KEY) || 1200);
+  return Number.isFinite(value) ? value : 1200;
+}
+export function recordGuestGame(game: RatedGameResult) {
+  const oldRating = getGuestRating();
+  const games = Number(localStorage.getItem(GUEST_GAMES_KEY) || 0);
+  const k = games < 20 ? 40 : games < 50 ? 32 : 24;
+  const expected = 1 / (1 + Math.pow(10, (game.botElo - oldRating) / 400));
+  const nextRating = Math.max(100, Math.round(oldRating + k * (game.result - expected)));
+  localStorage.setItem(GUEST_RATING_KEY, String(nextRating));
+  localStorage.setItem(GUEST_GAMES_KEY, String(games + 1));
+  return { old_rating: oldRating, new_rating: nextRating, rating_change: nextRating - oldRating, games_played: games + 1, result: game.result };
+}
