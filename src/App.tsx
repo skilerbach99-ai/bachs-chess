@@ -10,6 +10,7 @@ import { ChessComArchive, type ArchiveGame, type ChessComProfile } from './Chess
 import { AccountCenter } from './AccountCenter';
 import { useChessAccount } from './useChessAccount';
 import { AdminPanel } from './AdminPanel';
+import { PhanhXinh } from './PhanhXinh';
 
 type Side = 'white' | 'black';
 type Mark = 'Best'|'Excellent'|'Good'|'Inaccuracy'|'Mistake'|'Blunder'|'Missed Win';
@@ -82,13 +83,14 @@ function explainSuggestedMove(fen:string,uci:string){
     return reasons.length?reasons.join(' '):'Stockfish đánh giá đây là phương án tốt nhất trong các lựa chọn đã tìm kiếm. Hãy xem biến chính để theo dõi ý tưởng tiếp theo.';
   }catch{return 'Stockfish đề xuất phương án này theo đánh giá và biến thể tìm được.';}
 }
-type AppScreen = 'home' | 'setup' | 'game' | 'lessons' | 'openings' | 'tactics' | 'endgames' | 'coach' | 'chesscom' | 'grandmaster' | 'admin';
+type AppScreen = 'home' | 'setup' | 'game' | 'lessons' | 'openings' | 'tactics' | 'endgames' | 'coach' | 'chesscom' | 'grandmaster' | 'assistant' | 'admin';
 function getInitialAppScreen():AppScreen{
   const params=new URLSearchParams(window.location.search);
   if(params.get('tactical')==='1')return 'tactics';
   if(params.get('opening')==='1')return 'openings';
   if(params.get('endgame')==='1')return 'endgames';
   if(params.get('coach')==='1')return 'coach';
+  if(params.get('assistant')==='1')return 'assistant';
   if(params.get('admin')==='1')return 'admin';
   return 'home';
 }
@@ -664,6 +666,7 @@ export default function App(){
         <button className={`nav ${screen==='tactics'?'active':''}`} onClick={()=>setScreen('tactics')}>✧ <span>TACTICAL LAB</span></button>
         <button className={`nav ${screen==='endgames'?'active':''}`} onClick={()=>setScreen('endgames')}>♜ <span>Endgame Training</span></button>
         <button className={`nav ${screen==='coach'?'active':''}`} onClick={()=>setScreen('coach')}>✦ <span>AI Chess Coach</span></button>
+        <button className={`nav phanh-nav ${screen==='assistant'?'active':''}`} onClick={()=>setScreen('assistant')} title="Phanh Xinh · Trợ lý AI" aria-label="Phanh Xinh · Trợ lý AI">✿ <span>Phanh Xinh</span></button>
         <button className={`nav ${screen==='chesscom'?'active':''}`} onClick={()=>setScreen('chesscom')}>♞ <span>Chess.com Archives</span></button>
         <button className="nav" onClick={goToGameAnalysis}>⌁ <span>Phân tích ván cờ</span></button>
         <button className={`nav ${screen==='grandmaster'?'active':''}`} onClick={()=>setScreen('grandmaster')}>♛ <span>Giới thiệu Phạm Gia Bách</span></button>
@@ -680,7 +683,7 @@ export default function App(){
         <div className="brand-lockup">
           <div className="brand-emblem">♞</div>
           <div><div className="eyebrow">BÁCH'S CHESS <span className="from-master">· FROM CHESS MASTER</span></div>
-            <h1>{screen==='home'?appName:screen==='admin'?'Quản trị thành viên':screen==='grandmaster'?'Giới thiệu Đại kiện tướng':screen==='endgames'?'Endgame Training':screen==='coach'?'AI Chess Coach':screen==='chesscom'?'Chess.com Game Archive':screen==='setup'?'Thiết lập ván đấu':screen==='lessons'?'Chess Academy':screen==='openings'?'Học khai cuộc':screen==='tactics'?'Tactical Lab':'Ván đấu với Stockfish'}</h1>
+            <h1>{screen==='home'?appName:screen==='admin'?'Quản trị thành viên':screen==='grandmaster'?'Giới thiệu Đại kiện tướng':screen==='endgames'?'Endgame Training':screen==='assistant'?'Phanh Xinh · Trợ lý AI':screen==='coach'?'AI Chess Coach':screen==='chesscom'?'Chess.com Game Archive':screen==='setup'?'Thiết lập ván đấu':screen==='lessons'?'Chess Academy':screen==='openings'?'Học khai cuộc':screen==='tactics'?'Tactical Lab':'Ván đấu với Stockfish'}</h1>
           </div>
         </div>
         <div className="top-actions">
@@ -861,6 +864,7 @@ export default function App(){
         onPracticeWithBot={fen=>{const g=new Chess(fen);setExternalGame(false);setImportedGameLabel('');setGame(g);gameRef.current=g;setHistory([]);historyRef.current=[];setGameFinished(false);setShowGameReview(false);setReview(false);setReviewIndex(0);setAnalysis([]);setEvalPoints([]);setActive(true);setPlayerSide(g.turn()==='w'?'white':'black');setMinutes(0);setRemaining({white:0,black:0});setScreen('game');setTab('moves');setMessage('Đã nạp thế cờ tàn cuộc. Bạn đi trước theo lượt trong FEN.');}}
       />}
       {screen==='coach'&&<AIChessCoach onTactics={()=>setScreen('tactics')} onEndgames={()=>setScreen('endgames')} onAnalysis={goToGameAnalysis}/>}
+      {screen==='assistant'&&<PhanhXinh key={account.session?.user.id||'guest'} session={account.session} onSignIn={()=>openAccount('signin')} onSignUp={()=>openAccount('signup')}/> }
       {screen==='chesscom'&&<ChessComArchive onImportGame={importChessComGame}/>}
 
       {screen==='openings'&&<OpeningExplorer onAnalyze={(fen)=>{const g=new Chess(fen);setExternalGame(false);setImportedGameLabel('');setGame(g);gameRef.current=g;setGameFinished(false);setHistory([]);historyRef.current=[];setAnalysis([]);setEvalPoints([]);setReview(false);setReviewIndex(0);setPlayerSide(g.turn()==='w'?'white':'black');setActive(true);setScreen('game');setTab('moves');setMessage('Đã tải thế cờ từ Opening Explorer. Nhấn Hint để phân tích nước tốt nhất.');}}/>}
