@@ -204,7 +204,7 @@ export function OpeningExplorer({onAnalyze}:{onAnalyze?:(fen:string)=>void}){
       <div className="opening-guide-actions">{nextMove&&!freePlay&&<button onClick={()=>setShowHint(v=>!v)}>{showHint?'Ẩn gợi ý':'Hiện gợi ý nước đi'}</button>}<button onClick={resetLesson}>Bắt đầu lại</button></div>
      </article>
      <article className="opening-guide-panel"><small>VÌ SAO KHAI CUỘC NÀY QUAN TRỌNG?</small><p>{selected.idea}</p><p>{selected.pros}</p></article>
-     <article className="opening-guide-panel"><small>LỊCH SỬ NƯỚC ĐI</small><div className="opening-practice-moves">{shownMoves.map((m,i)=><span key={i}>{m.number}{m.side==='b'?'...':'.'} {m.san}</span>)}</div><div className="opening-live-status">{status}</div></article>
+     <article className="opening-guide-panel"><small>LỊCH SỬ NƯỚC ĐI</small><div className="opening-practice-moves">{shownMoves.map((m,i)=><span key={i}>{m.number}{m.side==='b'?'...':'.'} {m.san}</span>)}</div><div className="opening-live-status">{status}</div><button className="opening-analyze-button" onClick={()=>onAnalyze?.(fen)}>⌁ Phân tích vị trí này bằng Stockfish</button></article>
      <button className="opening-back-library" onClick={()=>setStarted(false)}>← Trở về thư viện khai cuộc</button>
     </aside>
    </div>
