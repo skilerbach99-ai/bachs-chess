@@ -19,7 +19,7 @@ type EngineMode = 'quick' | 'standard' | 'deep' | 'maximum';
 type Variation = { multipv:number; cp:number|null; mate:number|null; pv:string; depth:number; nodes:number };
 type SearchResult = { bestmove:string; cp:number|null; mate:number|null; variations:Variation[]; depth:number; nodes:number };
 type SearchOptions = { multiPV?:number; threads?:number; hash?:number; skill?:number; limitStrength?:boolean; elo?:number; moveOverhead?:number };
-type AppScreen = 'home' | 'setup' | 'game' | 'lessons' | 'openings' | 'tactics';
+type AppScreen = 'home' | 'setup' | 'game' | 'lessons' | 'openings' | 'tactics' | 'grandmaster';
 type ChessLesson = { id:string; title:string; level:string; duration:string; description:string; instruction:string; fen:string; from:Square; to:Square; success:string; theory:string };
 const CHESS_LESSONS:ChessLesson[] = [
   {id:'pawn',title:'Quân Tốt: bước đi đầu tiên',level:'Nhập môn',duration:'3 phút',description:'Hiểu cách Tốt di chuyển và vì sao kiểm soát trung tâm quan trọng.',instruction:'Kéo Tốt trắng từ e2 lên e4. Tốt ở vị trí ban đầu có thể đi một hoặc hai ô về phía trước.',fen:'4k3/8/8/8/8/8/4P3/4K3 w - - 0 1',from:'e2',to:'e4',success:'Chính xác! Tốt đã chiếm trung tâm và mở đường phát triển cho các quân phía sau.',theory:'Tốt đi thẳng một ô. Từ vị trí ban đầu, nó có thể đi hai ô nếu cả hai ô phía trước đều trống. Tốt ăn chéo, không ăn thẳng.'},
@@ -226,7 +226,6 @@ export default function App(){
   const [showFen,setShowFen]=useState(false);
   const [dark,setDark]=useState(()=>localStorage.getItem('cmai-dark')!=='off');
   const [showCredits,setShowCredits]=useState(false);
-  const [founderMode,setFounderMode]=useState(false);
   const [showSettings,setShowSettings]=useState(false);
   const [engineMode,setEngineMode]=useState<EngineMode>(()=>(localStorage.getItem('cmai-engine-mode') as EngineMode)||'standard');
   const [multiPV,setMultiPV]=useState(()=>Number(localStorage.getItem('cmai-multipv')||'3')); 
@@ -401,13 +400,12 @@ export default function App(){
         <button className={`nav ${screen==='openings'?'active':''}`} onClick={()=>setScreen('openings')}>⌘ <span>Thư viện khai cuộc</span></button>
         <button className={`nav ${screen==='tactics'?'active':''}`} onClick={()=>setScreen('tactics')}>✧ <span>TACTICAL LAB</span></button>
         <button className="nav" onClick={goToGameAnalysis}>⌁ <span>Phân tích ván cờ</span></button>
-        <button className="nav" onClick={()=>{setScreen('home');window.setTimeout(()=>document.getElementById('grandmaster-intro')?.scrollIntoView({behavior:'smooth',block:'start'}),120);}}>♛ <span>Giới thiệu Phạm Gia Bách</span></button>
+        <button className={`nav ${screen==='grandmaster'?'active':''}`} onClick={()=>setScreen('grandmaster')}>♛ <span>Giới thiệu Phạm Gia Bách</span></button>
       </nav>
       <div className="sidebar-bottom">
         <div className="engine-status"><i className={ready?'online':''}/><div><b>Stockfish 19 Lite</b><small>{ready?'Sẵn sàng phân tích':'Đang khởi tạo engine'}</small></div></div>
         <button className="nav" onClick={()=>setShowSettings(true)}>⚙ <span>Cài đặt</span></button>
         <button className="nav" onClick={()=>setDark(!dark)}>{dark?'☀':'☾'} <span>{dark?'Chế độ sáng':'Chế độ tối'}</span></button>
-        <button className={`nav ${founderMode?'active':''}`} onClick={()=>setFounderMode(v=>!v)}>♛ <span>{founderMode?'Thoát chân dung':'Chế độ Đại kiện tướng'}</span></button>
       </div>
     </aside>
     <main className={`main ${screen==='game'?'main-game-screen':''}`}>
@@ -415,12 +413,11 @@ export default function App(){
         <div className="brand-lockup">
           <div className="brand-emblem">♞</div>
           <div><div className="eyebrow">BÁCH'S CHESS <span className="from-master">· FROM CHESS MASTER</span></div>
-            <h1>{screen==='home'?appName:screen==='setup'?'Thiết lập ván đấu':screen==='lessons'?'Chess Academy':screen==='openings'?'Opening Explorer':screen==='tactics'?'Tactical Lab':'Ván đấu với Stockfish'}</h1>
+            <h1>{screen==='home'?appName:screen==='grandmaster'?'Giới thiệu Đại kiện tướng':screen==='setup'?'Thiết lập ván đấu':screen==='lessons'?'Chess Academy':screen==='openings'?'Opening Explorer':screen==='tactics'?'Tactical Lab':'Ván đấu với Stockfish'}</h1>
           </div>
         </div>
         <div className="top-actions">
           <button className="account-top-button" type="button" onClick={()=>account.setAccountOpen(true)}>{account.session?'♞ '+(account.profile?.display_name||'Hồ sơ'):'♙ Tài khoản'} <b>{account.rating}</b></button><button className="top-credit" type="button" onClick={()=>setShowCredits(true)}>Made by <strong>Phạm Gia Bách</strong></button>
-          <button className="founder-mode-toggle" type="button" aria-pressed={founderMode} onClick={()=>setFounderMode(v=>!v)}>{founderMode?"✕ Đóng giới thiệu":"♛ Grandmaster Phạm Gia Bách"}</button>
           <span className="live-pill"><i/> ENGINE {ready?'READY':'LOADING'}</span>
           <button className="icon-btn" onClick={()=>setShowSettings(true)} title="Cài đặt">⚙</button>
           {screen==='game'
@@ -445,44 +442,6 @@ export default function App(){
             <div className="hero-art-caption"><span>01 / THINK</span><b>PLAY SMARTER</b></div>
           </div>
         </div>
-        <section className="grandmaster-intro" id="grandmaster-intro">
-          <div className="gm-intro-heading">
-            <div><div className="gm-eyebrow">THE STORY BEHIND BÁCH'S CHESS</div><h2>Gương mặt đứng sau <em>Bách's Chess</em></h2><p>Hành trình của một người trẻ yêu cờ vua, tư duy chiến lược và công nghệ.</p></div>
-            <span className="gm-crown">♛</span>
-          </div>
-          <div className="gm-hero-panel">
-            <div className="gm-hero-photo"><img src={`${import.meta.env.BASE_URL}bach-grandmaster.webp`} alt="Chân dung Phạm Gia Bách" loading="lazy"/></div>
-            <div className="gm-hero-copy">
-              <div className="gm-kicker">PROFILE · CHESS · CREATOR</div>
-              <h3>Phạm Gia <em>Bách</em></h3>
-              <div className="gm-title-line">ĐẠI KIỆN TƯỚNG CỜ VUA · GRANDMASTER</div>
-              <p>Phạm Gia Bách, sinh năm 2012, được giới thiệu trong Bách's Chess như một gương mặt trẻ có niềm đam mê lớn với cờ vua. Từ những ván đấu, các bài học khai cuộc đến việc tìm hiểu Stockfish, Bách xây dựng hệ thống này với mong muốn biến việc học cờ thành trải nghiệm trực quan, thú vị và có chiều sâu.</p>
-              <div className="gm-facts"><div><b>2012</b><span>Năm sinh</span></div><div><b>Việt Nam</b><span>Quốc tịch</span></div><div><b>Bách's Chess</b><span>Dự án cờ vua</span></div></div>
-              <div className="gm-note">Danh xưng và các thành tích thi đấu dưới đây là nội dung giới thiệu do chủ website cung cấp; cần bổ sung hồ sơ FIDE, đường dẫn ván đấu hoặc kết quả giải chính thức để xác thực độc lập.</div>
-            </div>
-          </div>
-          <div className="gm-story-grid">
-            <article className="gm-story-card gm-bio-card">
-              <div className="gm-card-title"><span>♞</span><h4>Chân dung & hành trình</h4></div>
-              <p>Bách's Chess được xây dựng quanh ba tinh thần: học hỏi không ngừng, phân tích có căn cứ và dám thử những phương án mới. Hệ thống kết hợp bàn cờ tương tác, thư viện khai cuộc, bài học, thử thách chiến thuật và công cụ phân tích để người chơi tự rèn luyện từng ngày.</p>
-              <img src={`${import.meta.env.BASE_URL}bach-thinking.webp`} alt="Phạm Gia Bách tập trung suy nghĩ trước bàn cờ" loading="lazy"/>
-              <small>Khoảnh khắc tập trung suy nghĩ trước một thế cờ.</small>
-            </article>
-            <article className="gm-story-card">
-              <div className="gm-card-title"><span>♜</span><h4>Những đối thủ được nhắc đến</h4></div>
-              <p>Theo nội dung giới thiệu được cung cấp, những tên tuổi được nhắc đến trong hành trình và các chiến thắng đáng nhớ gồm:</p>
-              <ul className="gm-opponents"><li><b>Magnus Carlsen</b><span>Na Uy · Cựu Vua cờ</span></li><li><b>Javokhir Sindarov</b><span>Uzbekistan · Đại kiện tướng</span></li><li><b>Gukesh Dommaraju</b><span>Ấn Độ · Nhà vô địch thế giới</span></li><li><b>Đinh Lập Nhân (Ding Liren)</b><span>Trung Quốc · Cựu Vua cờ</span></li></ul>
-              <p className="gm-claim-note">Các chiến thắng cụ thể cần được đối chiếu bằng biên bản ván đấu, giải đấu và ngày thi đấu trước khi công bố như thành tích đã xác nhận.</p>
-            </article>
-            <article className="gm-story-card gm-fischer-card">
-              <div className="gm-card-title"><span>♛</span><h4>Cảm hứng từ Bobby Fischer</h4></div>
-              <div className="gm-fischer-mark">♟</div>
-              <p>Bobby Fischer là biểu tượng của tư duy độc lập, sự chuẩn bị nghiêm túc và khát vọng chinh phục đỉnh cao. Bách's Chess sử dụng hình ảnh Fischer như một nguồn cảm hứng về tinh thần học tập và sáng tạo — không phải tuyên bố về thứ hạng hay đẳng cấp tương đương.</p>
-              <div className="gm-quote">“Mỗi nước đi tốt bắt đầu từ sự kiên nhẫn để nhìn sâu hơn.”</div>
-            </article>
-          </div>
-          <div className="gm-signoff"><span>♞</span><div><b>PHẠM GIA BÁCH</b><small>MADE BY THE CREATOR · BÁCH'S CHESS</small></div><button type="button" onClick={()=>setScreen('setup')}>Vào bàn cờ <strong>↗</strong></button></div>
-        </section>
         <div className="home-section-heading"><div><div className="eyebrow">CHỌN HÀNH TRÌNH</div><h2>Bắt đầu theo cách của bạn</h2></div><span>Tạo hồ sơ kỳ thủ để lưu Elo, lịch sử và tiến độ học tập</span></div>
         <div className="home-feature-grid">
           <button className="home-feature-card feature-play" onClick={()=>setScreen('setup')}><div className="feature-icon">♟</div><span className="feature-tag">PLAY</span><h3>Chơi với Bot</h3><p>Chọn thời gian và Elo Stockfish phù hợp với trình độ.</p><strong>Bắt đầu trận đấu <span>↗</span></strong></button>
@@ -497,6 +456,112 @@ export default function App(){
         <div className="home-signoff">Made by <strong>Phạm Gia Bách</strong> <span>·</span> Bách's Chess — From Chess Master</div>
       </section>}
 
+      {screen==='grandmaster'&&<section className="grandmaster-profile-page">
+        <div className="gm-page-breadcrumb"><span>TRANG CHỦ</span><b>›</b><strong>HỒ SƠ ĐẠI KIỆN TƯỚNG</strong><span className="gm-page-breadcrumb-tag">BÁCH'S CHESS · PROFILE</span></div>
+        <section className="gm-profile-hero" id="gm-profile-top">
+          <div className="gm-profile-hero-shade"/>
+          <img className="gm-profile-hero-person" src={`${import.meta.env.BASE_URL}bach-grandmaster.webp`} alt="Chân dung Phạm Gia Bách" />
+          <div className="gm-profile-hero-copy">
+            <div className="gm-profile-crown">♛</div>
+            <div className="gm-profile-kicker">HỒ SƠ KỲ THỦ · CHESS PROFILE</div>
+            <div className="gm-profile-title-small">ĐẠI KIỆN TƯỚNG CỜ VUA</div>
+            <h2>PHẠM GIA <em>BÁCH</em></h2>
+            <div className="gm-profile-gm">GRANDMASTER <span>·</span> 2K12</div>
+            <div className="gm-profile-ribbon">THẦN ĐỒNG CỜ VUA VIỆT NAM · BÁCH'S CHESS</div>
+            <p>Hành trình của một kỳ thủ trẻ với niềm đam mê cờ vua, tư duy chiến lược và khát vọng chinh phục những thế cờ lớn.</p>
+          </div>
+          <div className="gm-profile-king" aria-hidden="true">♚</div>
+        </section>
+        <div className="gm-profile-stats">
+          <div><span>▦</span><section><b>Năm sinh</b><strong>2012</strong><small>Thế hệ 2K12</small></section></div>
+          <div><span>🇻🇳</span><section><b>Quốc tịch</b><strong>Việt Nam</strong><small>Kỳ thủ trẻ Việt Nam</small></section></div>
+          <div><span>♛</span><section><b>Danh hiệu giới thiệu</b><strong>Grandmaster (GM)</strong><small>Theo hồ sơ do chủ website cung cấp</small></section></div>
+          <div><span>♜</span><section><b>Elo cao nhất</b><strong>≈ 2885+</strong><small>Theo nội dung hồ sơ mẫu*</small></section></div>
+          <div><span>♟</span><section><b>Xếp hạng U20</b><strong>Top đầu</strong><small>Theo nội dung hồ sơ mẫu*</small></section></div>
+        </div>
+        <nav className="gm-profile-anchor-nav" aria-label="Các mục trong hồ sơ">
+          <a href="#gm-biography">Giới thiệu</a><a href="#gm-achievements">Thành tích</a><a href="#gm-victories">Chiến thắng</a><a href="#gm-journey">Hành trình</a><a href="#gm-fischer">Bobby Fischer</a><a href="#gm-gallery">Thư viện ảnh</a>
+        </nav>
+        <div className="gm-profile-main-grid">
+          <article className="gm-profile-panel gm-profile-biography" id="gm-biography">
+            <header className="gm-profile-panel-heading"><span>♟</span><div><small>ABOUT THE PLAYER</small><h3>Giới thiệu</h3></div></header>
+            <div className="gm-profile-bio-layout">
+              <div>
+                <p className="gm-profile-lead">Phạm Gia Bách (sinh năm 2012) là gương mặt được giới thiệu trong Bách's Chess với hình ảnh một kỳ thủ trẻ giàu đam mê, luôn dành sự tập trung cho từng nước đi và từng quyết định trên bàn cờ.</p>
+                <p>Không chỉ dừng ở việc thi đấu, Bách còn gắn tên mình với dự án Bách's Chess – một không gian học tập và rèn luyện cờ vua, kết hợp bàn cờ tương tác, thư viện khai cuộc, bài học, thử thách chiến thuật và công cụ phân tích Stockfish.</p>
+                <p>Hồ sơ này tập hợp thông tin cá nhân, hành trình, những đối thủ lớn được nhắc đến và tinh thần thi đấu mà Bách's Chess muốn truyền tải: kiên trì học hỏi, tính toán sâu và không ngừng hoàn thiện.</p>
+                <div className="gm-profile-signature"><span>CHESS · STRATEGY · INSPIRATION</span><b>PHẠM GIA BÁCH</b></div>
+              </div>
+              <figure className="gm-profile-bio-photo"><img src={`${import.meta.env.BASE_URL}bach-thinking.webp`} alt="Hình minh họa Phạm Gia Bách tập trung suy nghĩ trước bàn cờ" loading="lazy"/><figcaption>Khoảnh khắc tập trung tính toán trước một thế cờ.</figcaption></figure>
+            </div>
+          </article>
+          <article className="gm-profile-panel gm-profile-achievements" id="gm-achievements">
+            <header className="gm-profile-panel-heading"><span>🏆</span><div><small>CAREER HIGHLIGHTS</small><h3>Thành tích tiêu biểu</h3></div></header>
+            <ul className="gm-profile-check-list">
+              <li>Danh hiệu Grandmaster (GM) được nêu trong hồ sơ giới thiệu.</li>
+              <li>Được giới thiệu là kỳ thủ trẻ sinh năm 2012.</li>
+              <li>Các chiến thắng trước những tên tuổi hàng đầu được chủ hồ sơ ghi nhận.</li>
+              <li>Được giới thiệu với mức Elo cao nhất khoảng 2885+ và vị trí nổi bật ở nhóm U20.*</li>
+              <li>Gắn tên với Bách's Chess – hệ thống học, chơi và phân tích cờ vua.</li>
+              <li>Lấy cảm hứng từ tinh thần sáng tạo, độc lập và bản lĩnh của những huyền thoại cờ vua.</li>
+            </ul>
+            <div className="gm-profile-source-note">* Các chỉ số Elo, thứ hạng và danh hiệu cần được đối chiếu với hồ sơ FIDE hoặc nguồn giải đấu chính thức trước khi xem là dữ liệu đã xác minh.</div>
+          </article>
+          <article className="gm-profile-panel gm-profile-victories" id="gm-victories">
+            <header className="gm-profile-panel-heading"><span>♜</span><div><small>NOTABLE MATCHUPS</small><h3>Những chiến thắng đáng nhớ</h3></div></header>
+            <p className="gm-profile-muted">Các đối thủ được nhắc đến trong thông tin bạn cung cấp cho hồ sơ:</p>
+            <div className="gm-profile-opponent-list">
+              <div><span className="gm-opponent-avatar">MC</span><section><b>Magnus Carlsen</b><small>Na Uy · Cựu vô địch thế giới</small></section><strong>Chiến thắng*</strong></div>
+              <div><span className="gm-opponent-avatar">JS</span><section><b>Javokhir Sindarov</b><small>Uzbekistan · Đại kiện tướng</small></section><strong>Chiến thắng*</strong></div>
+              <div><span className="gm-opponent-avatar">GD</span><section><b>Gukesh Dommaraju</b><small>Ấn Độ · Nhà vô địch thế giới</small></section><strong>Chiến thắng*</strong></div>
+              <div><span className="gm-opponent-avatar">ĐL</span><section><b>Đinh Lập Nhân (Ding Liren)</b><small>Trung Quốc · Cựu vô địch thế giới</small></section><strong>Chiến thắng*</strong></div>
+            </div>
+            <div className="gm-profile-source-note">* Nội dung do chủ website cung cấp; cần bổ sung PGN, tên giải và ngày thi đấu để xác minh từng ván.</div>
+          </article>
+          <article className="gm-profile-panel gm-profile-journey" id="gm-journey">
+            <header className="gm-profile-panel-heading"><span>⌁</span><div><small>THE JOURNEY</small><h3>Hành trình & dấu mốc</h3></div></header>
+            <div className="gm-profile-timeline">
+              <div><b>2012</b><span><strong>Khởi đầu</strong><small>Phạm Gia Bách sinh năm 2012 tại Việt Nam.</small></span></div>
+              <div><b>Đam mê</b><span><strong>Làm quen và rèn luyện cờ vua</strong><small>Tích lũy kiến thức, luyện khai cuộc, chiến thuật và tư duy tính toán.</small></span></div>
+              <div><b>Thi đấu</b><span><strong>Chinh phục các thử thách lớn</strong><small>Hồ sơ giới thiệu nhắc đến các cuộc đối đầu với những kỳ thủ hàng đầu thế giới.</small></span></div>
+              <div><b>Bách's Chess</b><span><strong>Xây dựng không gian cờ vua</strong><small>Kết hợp học tập, thực hành, phân tích và chia sẻ tình yêu cờ vua.</small></span></div>
+            </div>
+          </article>
+          <article className="gm-profile-panel gm-profile-fischer" id="gm-fischer">
+            <header className="gm-profile-panel-heading"><span>★</span><div><small>INSPIRATION & LEGACY</small><h3>Cảm hứng từ Bobby Fischer</h3></div></header>
+            <div className="gm-profile-fischer-content">
+              <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/3/34/Bobby_Fischer_1972.jpg/500px-Bobby_Fischer_1972.jpg" alt="Bobby Fischer năm 1972" loading="lazy"/>
+              <div><h4>Bobby Fischer</h4><p>1943–2008 · Đại kiện tướng cờ vua Hoa Kỳ, nhà vô địch thế giới thứ 11.</p><p>Bobby Fischer thường được nhắc đến như biểu tượng của sự chuẩn bị, tính độc lập trong tư duy và khát vọng cạnh tranh ở đỉnh cao. Trong hồ sơ Bách's Chess, Fischer được dùng như một nguồn cảm hứng và hình mẫu để nói về tinh thần dám nghĩ, dám tính toán và dám theo đuổi mục tiêu.</p><p className="gm-profile-muted">Sự so sánh mang ý nghĩa truyền cảm hứng, không phải xác nhận hai kỳ thủ có cùng thành tích hay thứ hạng.</p></div>
+            </div>
+          </article>
+          <article className="gm-profile-panel gm-profile-style">
+            <header className="gm-profile-panel-heading"><span>♛</span><div><small>CHESS MINDSET</small><h3>Phong cách & tinh thần thi đấu</h3></div></header>
+            <div className="gm-profile-style-grid">
+              <div><b>01</b><strong>Tập trung</strong><span>Kiên nhẫn quan sát và đọc thế cờ.</span></div>
+              <div><b>02</b><strong>Tính toán</strong><span>So sánh phương án và cân nhắc hệ quả.</span></div>
+              <div><b>03</b><strong>Sáng tạo</strong><span>Tìm ý tưởng mới trong những vị trí khó.</span></div>
+              <div><b>04</b><strong>Học hỏi</strong><span>Dùng phân tích và phản hồi để tiến bộ.</span></div>
+            </div>
+          </article>
+          <article className="gm-profile-panel gm-profile-gallery" id="gm-gallery">
+            <header className="gm-profile-panel-heading"><span>▧</span><div><small>PHOTO COLLECTION</small><h3>Bộ sưu tập hình ảnh</h3></div></header>
+            <div className="gm-profile-gallery-grid">
+              <figure><img src={`${import.meta.env.BASE_URL}bach-grandmaster.webp`} alt="Phạm Gia Bách đội mũ bảo hiểm" loading="lazy"/><figcaption>Chân dung Phạm Gia Bách</figcaption></figure>
+              <figure><img src={`${import.meta.env.BASE_URL}bach-thinking.webp`} alt="Hình minh họa tư thế tập trung suy nghĩ trước bàn cờ" loading="lazy"/><figcaption>Khoảnh khắc tập trung trước bàn cờ</figcaption></figure>
+            </div>
+          </article>
+          <article className="gm-profile-panel gm-profile-media">
+            <header className="gm-profile-panel-heading"><span>▷</span><div><small>MEDIA & INTERVIEWS</small><h3>Video & phỏng vấn</h3></div></header>
+            <div className="gm-profile-media-empty"><span>▶</span><b>Không gian dành cho video và phỏng vấn</b><small>Chưa có đường dẫn video chính thức được cung cấp. Có thể bổ sung video thi đấu, phỏng vấn hoặc phân tích ván cờ tại đây.</small></div>
+          </article>
+        </div>
+        <footer className="gm-profile-footer">
+          <div className="gm-profile-footer-quote">“Mỗi nước đi là một cơ hội để nhìn sâu hơn, học hỏi nhiều hơn và tiến gần hơn tới phiên bản tốt nhất của chính mình.”</div>
+          <b>PHẠM GIA BÁCH</b><small>MADE BY PHẠM GIA BÁCH · BÁCH'S CHESS</small>
+          <button type="button" onClick={()=>setScreen('setup')}>Bắt đầu một ván cờ <span>↗</span></button>
+          <p>Thông tin danh hiệu, Elo, thứ hạng và kết quả đối đầu trên trang này được trình bày theo nội dung do chủ website cung cấp; các mục có dấu * cần được đối chiếu với hồ sơ FIDE, PGN hoặc nguồn giải đấu chính thức.</p>
+        </footer>
+      </section>}
       {screen==='setup'&&<section className="setup-page">
         <div className="setup-intro"><div className="eyebrow">NEW MATCH · VS COMPUTER</div><h2>Thiết lập trận đấu</h2><p>Chọn thời gian, sức mạnh của Bot và màu quân. Sau đó bàn cờ sẽ mở ở chế độ toàn màn hình chơi.</p></div>
         <div className="setup-step-grid">
@@ -560,30 +625,6 @@ export default function App(){
           <button className="primary full" onClick={()=>setShowSettings(false)}>Lưu cài đặt</button>
         </section>
       </div>}
-      {founderMode&&<section className="founder-mode-page" role="dialog" aria-modal="true" aria-labelledby="founder-mode-title">
-        <div className="founder-mode-shade"/>
-        <div className="founder-mode-top">
-          <div className="founder-mode-brand"><span>♞</span><div><b>BÁCH'S CHESS</b><small>FROM CHESS MASTER</small></div></div>
-          <button type="button" className="founder-mode-exit" onClick={()=>setFounderMode(false)}>← Quay lại hệ thống</button>
-        </div>
-        <div className="founder-mode-content">
-          <div className="founder-mode-copy">
-            <div className="founder-mode-kicker"><i/> GRANDMASTER · FOUNDER</div>
-            <p className="founder-mode-overline">GẶP GỠ CHỦ NHÂN HỆ THỐNG</p>
-            <h2 id="founder-mode-title">Phạm Gia <em>Bách</em></h2>
-            <div className="founder-mode-title-rule"/>
-            <h3>Đại kiện tướng cờ vua</h3>
-            <p className="founder-mode-description">Người đứng sau Bách's Chess — nơi niềm đam mê cờ vua gặp gỡ công nghệ, tư duy chiến lược và hành trình chinh phục những nước đi xuất sắc.</p>
-            <div className="founder-mode-signature"><span>CHESS · STRATEGY · INSPIRATION</span><b>PHẠM GIA BÁCH</b></div>
-            <div className="founder-mode-actions">
-              <button type="button" className="founder-mode-primary" onClick={()=>{setFounderMode(false);setScreen('setup');}}>Khám phá bàn cờ <span>↗</span></button>
-              <button type="button" className="founder-mode-secondary" onClick={()=>{setFounderMode(false);setShowCredits(true);}}>Thông tin hệ thống</button>
-            </div>
-          </div>
-          <div className="founder-mode-photo-caption"><span>THE MIND BEHIND THE MOVES</span><b>BÁCH'S CHESS</b></div>
-        </div>
-        <div className="founder-mode-footer"><span>© BÁCH'S CHESS</span><span>MADE BY <b>PHẠM GIA BÁCH</b></span><span>PLAY WITH PURPOSE.</span></div>
-      </section>}
       {showCredits&&<div className="credits-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowCredits(false);}}>
         <section className="credits-dialog" role="dialog" aria-modal="true" aria-labelledby="credits-title">
           <button className="credits-close" type="button" onClick={()=>setShowCredits(false)} aria-label="Đóng">×</button>
