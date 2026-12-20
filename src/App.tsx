@@ -122,6 +122,7 @@ export default function App(){
   const ratedGameRef = useRef('');
   const [lastRatingResult, setLastRatingResult] = useState<{old_rating:number;new_rating:number;rating_change:number;games_played:number;result:number}|null>(null);
   const [screen,setScreen]=useState<AppScreen>('home');
+  const [savedGameAvailable,setSavedGameAvailable]=useState(()=>Boolean(localStorage.getItem('bach-chess-last-game-v1')));
   const [setupElo,setSetupElo]=useState(()=>Number(localStorage.getItem('cmai-setup-elo')||'1700'));
   const [setupMinutes,setSetupMinutes]=useState(10);
   const [setupSide,setSetupSide]=useState<Side>('white');
@@ -326,9 +327,29 @@ export default function App(){
   const boardOrientation=review?'white':(flipped?(playerSide==='white'?'black':'white'):playerSide);
   const status=review?'Đang xem lại ván đấu':gameOver?finishText:thinking?'Bot đang suy nghĩ…':finishText;
   const pgn=game.pgn();
+  useEffect(()=>{
+    if(history.length===0)return;
+    try{
+      localStorage.setItem('bach-chess-last-game-v1',JSON.stringify({pgn,fen:game.fen(),history,playerSide,botElo:targetElo,minutes,remaining,finished:gameFinished||game.isGameOver(),savedAt:new Date().toISOString()}));
+      setSavedGameAvailable(true);
+    }catch(error){console.warn('Không thể tự động lưu ván cờ.',error);}
+  },[pgn,game,history,playerSide,targetElo,minutes,remaining,gameFinished]);
+
   const importFen=()=>{try{const g=new Chess(fenInput.trim());setGame(g);gameRef.current=g;setGameFinished(false);setHistory([]);historyRef.current=[];setAnalysis([]);setEvalPoints([]);setReview(false);setActive(true);setMessage('Đã tải thế cờ FEN.');setShowFen(false);}catch{setMessage('FEN không hợp lệ.');}};
   const downloadPgn=()=>{const blob=new Blob([pgn],{type:'application/x-chess-pgn'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='chess-master-ai.pgn';a.click();URL.revokeObjectURL(url);};
 
+  const resumeSavedGame=()=>{
+    try{
+      const raw=localStorage.getItem('bach-chess-last-game-v1');if(!raw)throw new Error('Không có ván cờ đã lưu.');
+      const saved=JSON.parse(raw) as {fen:string;history:Ply[];playerSide:Side;minutes:number;remaining:{white:number;black:number};finished:boolean};
+      const restored=new Chess(saved.fen);if(!Array.isArray(saved.history))throw new Error('Dữ liệu lịch sử ván cờ không hợp lệ.');
+      setGame(restored);gameRef.current=restored;setHistory(saved.history);historyRef.current=saved.history;
+      setPlayerSide(saved.playerSide||'white');setMinutes(Number(saved.minutes)||0);setRemaining(saved.remaining||{white:0,black:0});
+      const finished=Boolean(saved.finished||restored.isGameOver());setGameFinished(finished);setActive(!finished);
+      setReview(false);setReviewIndex(saved.history.length);setShowGameReview(false);setReviewAutoStarted(false);setAnalysis([]);setEvalPoints([]);
+      setScreen('game');setTab('moves');setMessage(finished?'Đã khôi phục ván đã kết thúc. Bạn có thể xem lại phân tích.':'Đã khôi phục ván cờ đã lưu. Tiếp tục nước đi của bạn.');
+    }catch(error){setSavedGameAvailable(false);setMessage(error instanceof Error?error.message:'Không thể khôi phục ván cờ đã lưu.');}
+  };
   const activeLesson=CHESS_LESSONS[selectedLesson];
   const appName="Bách's Chess";
   return <div className={`${dark?'app dark':'app'} ${screen==='game'?'screen-game':''}`}>
@@ -513,10 +534,11 @@ export default function App(){
       {screen==='setup'&&<section className="setup-page">
         <div className="setup-intro"><div className="eyebrow">NEW MATCH · VS COMPUTER</div><h2>Thiết lập trận đấu</h2><p>Chọn thời gian, sức mạnh của Bot và màu quân. Sau đó bàn cờ sẽ mở ở chế độ toàn màn hình chơi.</p></div>
         <div className="setup-step-grid">
-          <section className="setup-step-card"><div className="step-heading"><span>01</span><div><h3>Chọn thời gian</h3><p>Thời gian cho mỗi bên</p></div></div><div className="time-choice-grid">{times.map(t=><button key={t.value} className={setupMinutes===t.value?'choice-selected':''} onClick={()=>setSetupMinutes(t.value)}><strong>{t.value===0?'∞':t.value}</strong><small>{t.value===0?'Không giới hạn':'phút'}</small></button>)}</div></section>
+          <section className="setup-step-card"><div className="step-heading"><span>01</span><div><h3>Chọn thời gian</h3><p>Thời gian cho mỗi bên</p></div></div><div className="time-mode-presets">{[{label:'BULLET · 1+0',value:1},{label:'BLITZ · 3+0',value:3},{label:'RAPID · 10+0',value:10},{label:'CLASSICAL · 30+0',value:30}].map(mode=><button type="button" key={mode.label} className={setupMinutes===mode.value?'selected':''} onClick={()=>setSetupMinutes(mode.value)}>{mode.label}</button>)}</div><div className="time-choice-grid">{times.map(t=><button key={t.value} className={setupMinutes===t.value?'choice-selected':''} onClick={()=>setSetupMinutes(t.value)}><strong>{t.value===0?'∞':t.value}</strong><small>{t.value===0?'Không giới hạn':'phút'}</small></button>)}</div></section>
           <section className="setup-step-card"><div className="step-heading"><span>02</span><div><h3>Chọn Elo Bot</h3><p>Điều chỉnh sức mạnh Stockfish</p></div></div><div className="elo-choice-grid">{BOT_ELO_CHOICES.map((elo,i)=><button key={elo} className={setupElo===elo?'choice-selected':''} onClick={()=>setSetupElo(elo)}><strong>{elo}</strong><small>{['Khởi đầu','Dễ','Cơ bản','Trung cấp','Khá','Nâng cao','Chuyên gia','Thử thách'][i]}</small></button>)}</div><div className="elo-note">Elo giới hạn được gửi qua UCI_LimitStrength và UCI_Elo của Stockfish.</div></section>
         </div>
         <section className="setup-bottom-card"><div className="setup-side-picker"><div><b>Chọn màu quân</b><small>Bạn muốn đi trước hay sau?</small></div><div className="segmented"><button className={setupSide==='white'?'selected':''} onClick={()=>setSetupSide('white')}>♔ Trắng</button><button className={setupSide==='black'?'selected':''} onClick={()=>setSetupSide('black')}>♚ Đen</button></div></div><div className="setup-summary"><span>THỜI GIAN <b>{setupMinutes===0?'Không giới hạn':`${setupMinutes} phút`}</b></span><span>ĐỐI THỦ <b>Stockfish · {setupElo} Elo</b></span></div><button className="primary setup-start-button" onClick={startConfiguredGame}>Vào bàn cờ <span>→</span></button></section>
+        {savedGameAvailable&&<button className="resume-saved-game" onClick={resumeSavedGame}>↗ Tiếp tục ván cờ đã lưu gần nhất</button>}
         <button className="back-link" onClick={()=>setScreen('home')}>← Quay lại trang chủ</button>
       </section>}
 
