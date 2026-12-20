@@ -546,9 +546,9 @@ export default function App(){
   const counts=(side:Side,mark:Mark)=>analysis.filter(x=>x.mover===side&&x.mark===mark).length;
 
   const reviewCategoryRows=[
-    {key:'brilliant',label:'Thiên tài',icon:'!!',white:0,black:0,tone:'brilliant',note:'Chưa có bộ phân loại Brilliant riêng.'},
+    {key:'brilliant',label:'Thiên tài',icon:'!!',white:null,black:null,tone:'brilliant',note:'Chưa có bộ phân loại Brilliant riêng.'},
     {key:'excellent',label:'Tuyệt',icon:'!',white:counts('white','Excellent'),black:counts('black','Excellent'),tone:'excellent',note:'Nước được Stockfish đánh giá Excellent.'},
-    {key:'book',label:'Chủ đề sách',icon:'▤',white:0,black:0,tone:'book',note:'Chưa tích hợp đối chiếu Opening Book cho từng nước.'},
+    {key:'book',label:'Chủ đề sách',icon:'▤',white:null,black:null,tone:'book',note:'Chưa tích hợp đối chiếu Opening Book cho từng nước.'},
     {key:'mistake',label:'Sai lầm',icon:'?',white:counts('white','Mistake'),black:counts('black','Mistake'),tone:'mistake',note:'Nước đi làm mất đáng kể lợi thế.'},
     {key:'missed',label:'Bỏ lỡ',icon:'×',white:counts('white','Missed Win'),black:counts('black','Missed Win'),tone:'missed',note:'Bỏ lỡ cơ hội chuyển hóa thế thắng.'},
     {key:'blunder',label:'Nước sai lầm ngớ ngẩn',icon:'??',white:counts('white','Blunder'),black:counts('black','Blunder'),tone:'blunder',note:'Sai lầm nghiêm trọng theo đánh giá Stockfish.'}
@@ -949,9 +949,9 @@ export default function App(){
                 </div>
                 {reviewCategoryRows.map(row=><div className="review-category-row" key={row.key} title={row.note}>
                   <strong>{row.label}</strong>
-                  <b className={'review-count '+row.tone}>{analysis.length?row.white:'—'}</b>
+                  <b className={'review-count '+row.tone}>{analysis.length&&row.white!==null?row.white:'—'}</b>
                   <span className={'review-category-icon '+row.tone}>{row.icon}</span>
-                  <b className={'review-count '+row.tone}>{analysis.length?row.black:'—'}</b>
+                  <b className={'review-count '+row.tone}>{analysis.length&&row.black!==null?row.black:'—'}</b>
                 </div>)}
               </div>
               {!analysis.length&&<div className="review-analysis-wait">{analyzing?'Stockfish đang phân tích '+analysisProgress.done+'/'+analysisProgress.total+' nửa nước đi…':'Đang chuẩn bị phân tích ván đấu.'}</div>}
