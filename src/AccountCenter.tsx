@@ -43,7 +43,7 @@ export function AccountCenter(p: Props) {
           <label>Email<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required autoComplete="email"/></label>
           <label>Mật khẩu<input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Ít nhất 8 ký tự" required minLength={8} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}/></label>
           {(localError || p.notice) && <div className="account-notice">{localError || p.notice}</div>}
-          {mode === 'signup' && <button type="button" className="account-submit" disabled={p.busy || !email.trim()} onClick={() => { setLocalError(''); void p.onResendConfirmation(email.trim()).catch(err => setLocalError(err instanceof Error ? err.message : 'Không thể gửi lại email xác nhận.')); }}>{p.busy ? 'Đang gửi…' : 'Gửi lại email xác nhận'}</button>}
+          {mode === 'signup' && (p.notice.toLowerCase().includes('xác nhận') || p.notice.toLowerCase().includes('hết hạn')) && <button type="button" className="account-submit" disabled={p.busy || !email.trim()} onClick={() => { setLocalError(''); void p.onResendConfirmation(email.trim()).catch(err => setLocalError(err instanceof Error ? err.message : 'Không thể gửi lại email xác nhận.')); }}>{p.busy ? 'Đang gửi…' : 'Gửi lại email xác nhận'}</button>}
           <button className="account-submit" disabled={p.busy}>{p.busy ? 'Đang xử lý…' : mode === 'signup' ? 'Tạo tài khoản miễn phí →' : 'Đăng nhập →'}</button>
         </form>
         <p className="account-privacy">Không bao giờ lưu mật khẩu trong mã nguồn. Xác thực được xử lý bởi Supabase Auth. Elo là xếp hạng nội bộ của Bách’s Chess, không phải Elo FIDE.</p>
