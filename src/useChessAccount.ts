@@ -25,7 +25,10 @@ export function useChessAccount() {
         if (!activeSession || !accountConfigured) return;
         const valid = await refreshAccountSession(activeSession);
         const nextProfile = await fetchChessProfile(valid);
-        if (alive) { setSession(valid); setProfile(nextProfile); }
+        if (alive) {
+          setSession(valid); setProfile(nextProfile);
+          if (callbackSession) { setNotice('Email đã được xác nhận thành công. Bạn đã đăng nhập vào Bách\'s Chess.'); setAccountOpen(true); }
+        }
       } catch (error) {
         if (alive) {
           setSession(null); setProfile(null);
