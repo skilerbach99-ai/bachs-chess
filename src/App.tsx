@@ -12,13 +12,19 @@ import { useChessAccount } from './useChessAccount';
 
 type Side = 'white' | 'black';
 type Mark = 'Best'|'Excellent'|'Good'|'Inaccuracy'|'Mistake'|'Blunder'|'Missed Win';
-type Ply = { san:string; fen:string; beforeFen:string; mover:Side; mark?:Mark; cp?:number; best?:string; loss?:number; variations?:Variation[]; from?:Square; to?:Square };
+type Ply = { san:string; fen:string; beforeFen:string; mover:Side; mark?:Mark; cp?:number; cpBefore?:number; cpAfter?:number; best?:string; loss?:number; variations?:Variation[]; from?:Square; to?:Square };
 type EvalPoint = {move:number; cp:number; mark?:Mark; fen:string};
 const levels = ['Beginner','Easy','Casual','Intermediate','Advanced','Expert','Master','Grandmaster'];
+const reviewPresets:Record<ReviewQuality,{label:string;depth:number;time:number;multiPV:number}>={
+  fast:{label:'Nhanh',depth:14,time:650,multiPV:2},
+  balanced:{label:'Cân bằng',depth:18,time:1400,multiPV:3},
+  deep:{label:'Chuyên sâu',depth:22,time:2800,multiPV:3}
+};
 const times = [{label:'Không giới hạn',value:0},{label:'1 phút',value:1},{label:'3 phút',value:3},{label:'5 phút',value:5},{label:'10 phút',value:10},{label:'15 phút',value:15},{label:'30 phút',value:30}];
 const depthFor = (level:number) => [3,5,7,9,11,13,15,17][level-1];
 
 type EngineMode = 'quick' | 'standard' | 'deep' | 'maximum';
+type ReviewQuality = 'fast' | 'balanced' | 'deep';
 type Variation = { multipv:number; cp:number|null; mate:number|null; pv:string; depth:number; nodes:number };
 type SearchResult = { bestmove:string; cp:number|null; mate:number|null; variations:Variation[]; depth:number; nodes:number };
 type SearchOptions = { multiPV?:number; threads?:number; hash?:number; skill?:number; limitStrength?:boolean; elo?:number; moveOverhead?:number };
@@ -100,8 +106,27 @@ function useStockfish() {
 
 function scoreWhite(cp:number|null,mate:number|null,fen:string){
   const side=fen.split(' ')[1];
-  const raw=mate!==null?(mate>0?10000:-10000):Math.max(-1000,Math.min(1000,cp??0));
+  const distance=mate===null?0:Math.min(Math.abs(mate),100)*10;
+  const raw=mate!==null?(mate>0?10000-distance:-10000+distance):Math.max(-1000,Math.min(1000,cp??0));
   return side==='w'?raw:-raw;
+}
+function formatEvaluation(cp:number|undefined){
+  if(cp===undefined||!Number.isFinite(cp))return '—';
+  const pawns=cp/100;
+  return (pawns>0?'+':'')+pawns.toFixed(2);
+}
+function uciLineToSan(fen:string,line:string,maxPlies=12){
+  try{
+    const position=new Chess(fen);
+    const sans:string[]=[];
+    for(const token of line.trim().split(/\\s+/).slice(0,maxPlies)){
+      if(!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(token))break;
+      const move=position.move({from:token.slice(0,2) as Square,to:token.slice(2,4) as Square,promotion:(token[4]||'q') as 'q'|'r'|'b'|'n'});
+      if(!move)break;
+      sans.push(move.san);
+    }
+    return sans.join(' ');
+  }catch{return '';}
 }
 function classify(loss:number):Mark { if(loss<=12)return 'Best'; if(loss<=35)return 'Excellent'; if(loss<=70)return 'Good'; if(loss<=120)return 'Inaccuracy'; if(loss<=250)return 'Mistake'; return 'Blunder'; }
 function accuracyFromLoss(losses:number[]){ if(!losses.length)return 100; return Math.round(losses.reduce((s,x)=>s+100*Math.exp(-Math.max(0,x)/180),0)/losses.length*10)/10; }
@@ -143,6 +168,8 @@ export default function App(){
   const [active,setActive]=useState(false);
   const [gameFinished,setGameFinished]=useState(false);
   const [thinking,setThinking]=useState(false);
+  const [botError,setBotError]=useState('');
+  const [reviewQuality,setReviewQuality]=useState<ReviewQuality>('balanced');
   const [tab,setTab]=useState<'moves'|'analysis'>('moves');
   const [review,setReview]=useState(false);
   const [showGameReview,setShowGameReview]=useState(false);
@@ -202,7 +229,7 @@ export default function App(){
   useEffect(()=>{localStorage.setItem('cmai-setup-elo',String(setupElo));},[setupElo]);
   useEffect(()=>{localStorage.setItem('cmai-engine-mode',engineMode);localStorage.setItem('cmai-multipv',String(multiPV));localStorage.setItem('cmai-board-theme',boardTheme);localStorage.setItem('cmai-dark',dark?'on':'off');localStorage.setItem('cmai-hash',String(engineHash));localStorage.setItem('cmai-elo',String(targetElo));localStorage.setItem('cmai-overhead',String(moveOverhead));},[engineMode,multiPV,boardTheme,dark,engineHash,targetElo,moveOverhead]);
 
-  const newGame=useCallback((side=playerSide,mins=minutes)=>{setExternalGame(false);setImportedGameLabel('');ratedGameRef.current='';setLastRatingResult(null);setScreen('game');const g=new Chess();setGame(g);gameRef.current=g;setGameFinished(false);setHistory([]);historyRef.current=[];setAnalysis([]);setEvalPoints([]);setReview(false);setShowGameReview(false);setReviewAutoStarted(false);setReviewIndex(0);setPlayerSide(side);setGameFinished(false);setMinutes(mins);setRemaining({white:mins*60,black:mins*60});setActive(true);setThinking(false);setHint('');setMessage(side==='white'?'Đến lượt bạn — quân Trắng.':'Bot đang suy nghĩ — quân Trắng.');playSound('start');},[playerSide,minutes,playSound]);
+  const newGame=useCallback((side=playerSide,mins=minutes)=>{setBotError('');setThinking(false);setExternalGame(false);setImportedGameLabel('');ratedGameRef.current='';setLastRatingResult(null);setScreen('game');const g=new Chess();setGame(g);gameRef.current=g;setGameFinished(false);setHistory([]);historyRef.current=[];setAnalysis([]);setEvalPoints([]);setReview(false);setShowGameReview(false);setReviewAutoStarted(false);setReviewIndex(0);setPlayerSide(side);setGameFinished(false);setMinutes(mins);setRemaining({white:mins*60,black:mins*60});setActive(true);setThinking(false);setHint('');setMessage(side==='white'?'Đến lượt bạn — quân Trắng.':'Bot đang suy nghĩ — quân Trắng.');playSound('start');},[playerSide,minutes,playSound]);
   const startConfiguredGame=()=>{setTargetElo(setupElo);setLimitStrength(true);setLevel(levelFromElo(setupElo));newGame(setupSide,setupMinutes);};
   const openLesson=(index:number)=>{const safe=Math.max(0,Math.min(CHESS_LESSONS.length-1,index));setSelectedLesson(safe);setLessonFen(CHESS_LESSONS[safe].fen);setLessonSolved(false);setLessonMessage('Hãy thực hiện nước đi được yêu cầu trên bàn cờ.');setScreen('lessons');};
   const resetLesson=()=>{setLessonFen(CHESS_LESSONS[selectedLesson].fen);setLessonSolved(false);setLessonMessage('Đã đặt lại thế cờ. Hãy thử lại.');};
@@ -224,16 +251,41 @@ export default function App(){
 
   useEffect(()=>{if(!active||minutes===0||game.isGameOver()||review)return;const id=window.setInterval(()=>{setRemaining(r=>{const side=gameRef.current.turn()==='w'?'white':'black';const next={...r,[side]:Math.max(0,r[side]-1)};if(next[side]===0){setActive(false);setGameFinished(true);setMessage(`${side==='white'?'Trắng':'Đen'} hết giờ.`);}return next;});},1000);return()=>window.clearInterval(id);},[active,minutes,game,review]);
 
-  const playMove=useCallback((from:Square,to:Square,promotion='q')=>{
+  const playMove=useCallback((from:Square,to:Square,promotion='q')=>{setBotError('');
     if(!active||gameRef.current.isGameOver()||thinking||review)return false;
     const g=new Chess(gameRef.current.fen());const before=g.fen();
     try{const move=g.move({from,to,promotion});if(!move)return false;playSound(g.isCheckmate()?'mate':move.flags.includes('k')||move.flags.includes('q')?'castle':move.flags.includes('p')?'promotion':move.flags.includes('c')||move.flags.includes('e')?'capture':g.isCheck()?'check':'move');const item:Ply={san:move.san,fen:g.fen(),beforeFen:before,mover:move.color==='w'?'white':'black',from,to};const next=[...historyRef.current,item];historyRef.current=next;setHistory(next);setGame(g);gameRef.current=g;if(g.isGameOver())setGameFinished(true);setHint('');setMessage(g.isGameOver()? (g.isCheckmate()?'Chiếu hết!': 'Ván cờ kết thúc.') : g.isCheck()?'Chiếu vua!':g.turn()===(playerSide==='white'?'w':'b')?'Đến lượt bạn':'Bot đang suy nghĩ');return true;}catch{return false;}
   },[active,thinking,review,playerSide,playSound]);
 
   const botMove=useCallback(async()=>{
-    const g=gameRef.current;if(!active||g.isGameOver()||g.turn()===(playerSide==='white'?'w':'b')||thinking)return;
-    setThinking(true);try{const result=await search(g.fen(),depthFor(level),undefined,{...engineOptions,multiPV:1,skill:limitStrength?20:Math.min(20,level*2+3)});if(result.bestmove&&result.bestmove!=='(none)'){const from=result.bestmove.slice(0,2) as Square,to=result.bestmove.slice(2,4) as Square,promotion=result.bestmove[4]||'q';const before=g.fen();const move=g.move({from,to,promotion});if(move){playSound(g.isCheckmate()?'mate':move.flags.includes('k')||move.flags.includes('q')?'castle':move.flags.includes('p')?'promotion':move.flags.includes('c')||move.flags.includes('e')?'capture':g.isCheck()?'check':'move');const next=[...historyRef.current,{san:move.san,fen:g.fen(),beforeFen:before,mover:move.color==='w'?'white':'black',from,to} as Ply];historyRef.current=next;setHistory(next);setGame(new Chess(g.fen()));if(g.isGameOver())setGameFinished(true);setMessage(g.isGameOver()?(g.isCheckmate()?'Chiếu hết!':'Ván cờ kết thúc.'):g.isCheck()?'Chiếu vua!':'Đến lượt bạn');}}}catch(e){setMessage(`Lỗi engine: ${e instanceof Error?e.message:String(e)}`);}finally{setThinking(false);}},[active,playerSide,thinking,search,level,engineOptions,playSound,limitStrength]);
-  useEffect(()=>{if(active&&!game.isGameOver()&&game.turn()!==(playerSide==='white'?'w':'b')&&!thinking){const id=window.setTimeout(()=>void botMove(),250);return()=>window.clearTimeout(id);}},[game,active,playerSide,thinking,botMove]);
+    const g=gameRef.current;
+    if(!active||g.isGameOver()||g.turn()===(playerSide==='white'?'w':'b')||thinking||botError)return;
+    setThinking(true);setBotError('');setMessage(ready?'Stockfish đang tính nước đi…':'Đang khởi tạo Stockfish…');
+    try{
+      const result=await search(g.fen(),depthFor(level),undefined,{...engineOptions,multiPV:1,skill:limitStrength?20:Math.min(20,level*2+3)});
+      const uci=result.bestmove;
+      if(!uci||uci==='(none)')throw new Error('Stockfish không trả về nước đi hợp lệ. Hãy thử khởi động lại Bot.');
+      const from=uci.slice(0,2) as Square,to=uci.slice(2,4) as Square,promotion=(uci[4]||'q') as 'q'|'r'|'b'|'n';
+      const before=g.fen();
+      const move=g.move({from,to,promotion});
+      if(!move)throw new Error('Nước UCI '+uci+' không hợp lệ trong thế cờ hiện tại. Bot đã tạm dừng để tránh lặp lỗi.');
+      const sound=g.isCheckmate()?'mate':move.flags.includes('k')||move.flags.includes('q')?'castle':move.flags.includes('p')?'promotion':move.flags.includes('c')||move.flags.includes('e')?'capture':g.isCheck()?'check':'move';
+      playSound(sound);
+      const next=[...historyRef.current,{san:move.san,fen:g.fen(),beforeFen:before,mover:move.color==='w'?'white':'black',from,to} as Ply];
+      historyRef.current=next;setHistory(next);setGame(new Chess(g.fen()));
+      if(g.isGameOver())setGameFinished(true);
+      setMessage(g.isGameOver()?(g.isCheckmate()?'Chiếu hết!':'Ván cờ kết thúc.'):g.isCheck()?'Chiếu vua!':'Đến lượt bạn');
+    }catch(error){
+      const reason=error instanceof Error?error.message:String(error);
+      setBotError(reason);setMessage('Stockfish gặp lỗi: '+reason);
+    }finally{setThinking(false);}
+  },[active,playerSide,thinking,botError,search,level,engineOptions,playSound,limitStrength,ready]);
+  useEffect(()=>{
+    if(active&&!game.isGameOver()&&game.turn()!==(playerSide==='white'?'w':'b')&&!thinking&&!botError){
+      const id=window.setTimeout(()=>void botMove(),180);
+      return()=>window.clearTimeout(id);
+    }
+  },[game,active,playerSide,thinking,botError,botMove]);
 
   const onPieceDrop=useCallback(({sourceSquare,targetSquare}:any)=>{if(!targetSquare)return false;return playMove(sourceSquare as Square,targetSquare as Square,'q');},[playMove]);
   const toggleFullscreen=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{setMessage('Trình duyệt hoặc thiết bị hiện tại không cho phép chế độ toàn màn hình.');}};
@@ -241,28 +293,30 @@ export default function App(){
 
   const analyzeGame=async()=>{
     if(!history.length){setMessage('Chưa có nước đi để phân tích.');return;}
-    // A short, fixed time budget keeps review responsive even for long games.
-    // Results are committed after every ply so the user can see progress immediately.
     const snapshot=[...history];
+    const preset=reviewPresets[reviewQuality];
     setAnalyzing(true);setAnalysis([]);setEvalPoints([]);setAnalysisProgress({done:0,total:snapshot.length});
-    setTab('analysis');setReview(false);setMessage(`Đang phân tích 0/${snapshot.length} nước…`);
+    setTab('analysis');setReview(false);setMessage('Đang phân tích 0/'+snapshot.length+' nước bằng Stockfish · '+preset.label+'…');
     try{
-      const reviewed:Ply[]=[];const points:EvalPoint[]=[{move:0,cp:0,fen:new Chess().fen()}];
-      // The position after one ply is the position before the next ply. Reuse that
-      // engine result so a game needs N+1 searches, not 2N searches.
+      const reviewed:Ply[]=[];
+      const points:EvalPoint[]=[{move:0,cp:0,fen:snapshot[0]?.beforeFen||new Chess().fen()}];
       let beforeResult:SearchResult|undefined;
       for(let i=0;i<snapshot.length;i++){
-        const p=snapshot[i];
-        const before=beforeResult || await search(p.beforeFen,engineConfig.depth,engineConfig.time,{...engineOptions,multiPV:Math.min(3,multiPV)});
-        const after=await search(p.fen,engineConfig.depth,engineConfig.time,{...engineOptions,multiPV:Math.min(3,multiPV)});
+        const ply=snapshot[i];
+        const before=beforeResult||await search(ply.beforeFen,preset.depth,preset.time,{...engineOptions,multiPV:preset.multiPV});
+        const after=await search(ply.fen,preset.depth,preset.time,{...engineOptions,multiPV:preset.multiPV});
         beforeResult=after;
-        const b=scoreWhite(before.cp,before.mate,p.beforeFen),a=scoreWhite(after.cp,after.mate,p.fen);
-        const loss=Math.max(0,p.mover==='white'?b-a:a-b);const winningBefore=p.mover==='white'?b:a;const mark=winningBefore>650&&loss>180?'Missed Win':classify(loss);
-        const row={...p,mark,cp:a,best:before.bestmove,loss,variations:before.variations};
-        reviewed.push(row);points.push({move:Math.ceil((i+1)/2),cp:a,mark,fen:p.fen});
+        const beforeWhite=scoreWhite(before.cp,before.mate,ply.beforeFen);
+        const afterWhite=scoreWhite(after.cp,after.mate,ply.fen);
+        const loss=Math.max(0,ply.mover==='white'?beforeWhite-afterWhite:afterWhite-beforeWhite);
+        const moverAdvantageBefore=ply.mover==='white'?beforeWhite:-beforeWhite;
+        const mark:Mark=moverAdvantageBefore>650&&loss>180?'Missed Win':classify(loss);
+        const row:Ply={...ply,mark,cp:afterWhite,cpBefore:beforeWhite,cpAfter:afterWhite,best:before.bestmove,loss,variations:before.variations};
+        reviewed.push(row);
+        points.push({move:Math.ceil((i+1)/2),cp:afterWhite,mark,fen:ply.fen});
         setAnalysis([...reviewed]);setEvalPoints([...points]);
         setAnalysisProgress({done:i+1,total:snapshot.length});
-        setMessage(`Đang phân tích ${i+1}/${snapshot.length} nước…`);
+        setMessage('Đang phân tích '+(i+1)+'/'+snapshot.length+' nước · '+preset.label+'…');
       }
       const coachMoves=reviewed.filter(p=>p.mover===playerSide).map(p=>({mover:p.mover,mark:p.mark||'Good',loss:p.loss||0,san:p.san,best:p.best}));
       if(coachMoves.length){
@@ -273,8 +327,8 @@ export default function App(){
         else if(gameFinished&&message.includes('xin thua'))coachResult='loss';
         saveCoachGameRecord({id:String(Date.now()),playedAt:new Date().toISOString(),botElo:targetElo,playerSide,result:coachResult,pgn:game.pgn(),moves:coachMoves});
       }
-      setReview(true);setReviewIndex(snapshot.length);setMessage('Phân tích hoàn tất. Chọn một nước đi để xem đánh giá.');
-    }catch(e){setMessage(`Phân tích bị gián đoạn: ${e instanceof Error?e.message:String(e)}. Các nước đã phân tích vẫn được giữ lại.`);}
+      setReview(true);setReviewIndex(snapshot.length);setMessage('Phân tích hoàn tất · '+preset.label+'. Chọn nước đi phía trên để xem đánh giá, Best Move và biến thể.');
+    }catch(error){setMessage('Phân tích bị gián đoạn: '+(error instanceof Error?error.message:String(error))+'. Các nước đã phân tích vẫn được giữ lại.');}
     finally{setAnalyzing(false);}
   };
   const gameOver=game.isGameOver()||gameFinished;
