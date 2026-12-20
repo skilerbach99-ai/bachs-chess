@@ -466,3 +466,38 @@
 
 .opening-analyze-button{display:block;margin-top:10px;width:100%;border:1px solid #dce7d8;border-radius:7px;padding:8px 10px;background:#edf5e9;color:#456f43;font-size:8px;font-weight:900;cursor:pointer}
 .dark .opening-analyze-button{border-color:#486344;background:#2a402d;color:#c5e0b7}
+
+/* Bilingual AI voice review */
+.review-voice-settings>p{margin:0 0 11px;color:#879287;font-size:9px;line-height:1.6}
+.review-voice-options{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:11px 0 13px}
+.review-voice-options article{display:flex;align-items:center;justify-content:space-between;gap:9px;min-width:0;padding:11px;border:1px solid #dfe6de;border-radius:9px;background:#fafcf9}
+.review-voice-options article.selected{border-color:#7aa66a;background:#f0f7ec;box-shadow:inset 0 0 0 1px #7aa66a}
+.review-voice-options article>div{display:grid;gap:4px;min-width:0}
+.review-voice-options article b{color:#3d5840;font-size:10px}
+.review-voice-options article small{color:#89978a;font-size:8px}
+.review-voice-options article button{flex:none;border:1px solid #d5e1d1;border-radius:7px;padding:7px 9px;background:#edf4e9;color:#456c43;font-size:8px;font-weight:800;cursor:pointer}
+.review-voice-settings .review-voice-status{margin-top:9px;padding:9px 10px;border-radius:7px;background:#f3f6f1;color:#7d8c7d;font-size:8px;line-height:1.6}
+.game-review-voice-card{margin:13px 0 2px;padding:12px;border:1px solid #dce8d7;border-radius:10px;background:linear-gradient(145deg,#f5f9f2,#edf5e8)}
+.game-review-voice-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
+.game-review-voice-heading>div{display:grid;gap:3px}
+.game-review-voice-heading small{color:#899a85;font-size:7px;font-weight:900;letter-spacing:1.2px}
+.game-review-voice-heading b{color:#3d5e3d;font:800 11px Manrope}
+.game-review-voice-heading>span{max-width:55%;color:#82927e;font-size:7px;text-align:right;line-height:1.4}
+.game-review-voice-actions{display:flex;flex-wrap:wrap;gap:7px}
+.game-review-voice-actions button,.analysis-speech-actions button{border:1px solid #d0dfca;border-radius:7px;padding:8px 10px;background:#fff;color:#426d42;font-size:8px;font-weight:800;cursor:pointer}
+.game-review-voice-actions button:hover,.analysis-speech-actions button:hover{background:#e4f0de}
+.game-review-voice-actions button.stop{border-color:#e4d5d0;color:#9b6157;background:#fff9f7}
+.game-review-voice-actions button:disabled{opacity:.45;cursor:not-allowed}
+.analysis-speech-actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.dark .review-voice-options article{border-color:#3b4d3e;background:#202d23}
+.dark .review-voice-options article.selected{border-color:#84af75;background:#293d2b}
+.dark .review-voice-options article b{color:#d6e7cf}
+.dark .review-voice-options article small,.dark .review-voice-settings>p{color:#a6b6a3}
+.dark .review-voice-options article button{border-color:#496448;background:#2b402d;color:#c9e0bf}
+.dark .review-voice-settings .review-voice-status{background:#1b2820;color:#a3b3a0}
+.dark .game-review-voice-card{border-color:#405a40;background:linear-gradient(145deg,#25392a,#1d3022)}
+.dark .game-review-voice-heading small,.dark .game-review-voice-heading>span{color:#a3b89e}
+.dark .game-review-voice-heading b{color:#d6e9cd}
+.dark .game-review-voice-actions button,.dark .analysis-speech-actions button{border-color:#4a6546;background:#2b402d;color:#cce2c2}
+.dark .game-review-voice-actions button.stop{border-color:#694744;background:#3a2827;color:#e4b7ae}
+@media(max-width:600px){.review-voice-options{grid-template-columns:1fr}.review-voice-options article{align-items:flex-start;flex-direction:column}.review-voice-options article button{width:100%}.game-review-voice-heading{align-items:flex-start;flex-direction:column}.game-review-voice-heading>span{max-width:100%;text-align:left}}
