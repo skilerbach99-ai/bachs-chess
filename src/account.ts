@@ -51,25 +51,38 @@ async function request(path: string, init: RequestInit = {}, token?: string) {
 export async function consumeAuthCallback(): Promise<ChessSession | null> {
   if (typeof window === 'undefined' || !window.location.hash) return null;
   const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const errorCode = params.get('error_code');
+  const errorDescription = params.get('error_description') || params.get('error');
+  if (errorCode || errorDescription) {
+    window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+    if (errorCode === 'otp_expired') throw new Error('Liên kết xác nhận email đã hết hạn hoặc đã được sử dụng. Hãy gửi lại email xác nhận để nhận liên kết mới.');
+    throw new Error(errorDescription || 'Không thể xác nhận email. Vui lòng thử gửi lại liên kết.');
+  }
   const accessToken = params.get('access_token');
   const refreshToken = params.get('refresh_token');
   if (!accessToken || !refreshToken) return null;
-  const error = params.get('error_description');
-  if (error) throw new Error(decodeURIComponent(error.replace(/\+/g, ' ')));
   const user = await request('/auth/v1/user', { method: 'GET' }, accessToken);
   const session: ChessSession = { access_token: accessToken, refresh_token: refreshToken, expires_at: Math.floor(Date.now() / 1000) + Number(params.get('expires_in') || 3600), user };
   saveSession(session);
   window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
   return session;
 }
-
 export async function signUpAccount(email: string, password: string, displayName: string) {
-  const data = await request('/auth/v1/signup', { method: 'POST', body: JSON.stringify({ email, password, data: { display_name: displayName } }) });
+  const redirectTo = new URL(import.meta.env.BASE_URL || '/', window.location.origin).toString();
+  const data = await request('/auth/v1/signup?redirect_to=' + encodeURIComponent(redirectTo), { method: 'POST', body: JSON.stringify({ email, password, data: { display_name: displayName } }) });
   if (data.access_token) {
     const session: ChessSession = { ...data, expires_at: Math.floor(Date.now() / 1000) + (data.expires_in || 3600) };
     saveSession(session); return { session, confirmationRequired: false };
   }
   return { session: null, confirmationRequired: true };
+}
+
+export async function resendSignupConfirmation(email: string) {
+  const redirectTo = new URL(import.meta.env.BASE_URL || '/', window.location.origin).toString();
+  await request('/auth/v1/resend?redirect_to=' + encodeURIComponent(redirectTo), {
+    method: 'POST',
+    body: JSON.stringify({ type: 'signup', email: email.trim() })
+  });
 }
 
 export async function signInAccount(email: string, password: string) {
