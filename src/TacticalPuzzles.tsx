@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
-import { Chessboard } from 'react-chessboard';
 
 type LichessPuzzle = { id:string; rating:number; plays:number; solution:string[]; themes:string[] };
 type LichessPuzzlePayload = { puzzle:LichessPuzzle; game:{ pgn:string; initialPly:number; } };
@@ -50,10 +49,38 @@ export function TacticalPuzzles(){
   const [xp,setXp]=useState(()=>Number(localStorage.getItem('bach-tactics-xp')||0));
   const [completed,setCompleted]=useState<string[]>(()=>{try{return JSON.parse(localStorage.getItem('bach-tactics-done')||'[]')}catch{return []}});
   const [orientation,setOrientation]=useState<'white'|'black'>('white');
+  const [selectedSquare,setSelectedSquare]=useState<Square|null>(null);
   const [showSolution,setShowSolution]=useState(false);
   const expected=puzzle?.solution[step];
   const currentAngle=angles.find(x=>x.id===angle)||angles[0];
   const themes=useMemo(()=>puzzle?.themes.map(t=>themeNames[t]||t.replace(/([A-Z])/g,' $1')).slice(0,7)||[],[puzzle]);
+
+  const boardPosition=useMemo(()=>{try{return fen==='start'?new Chess():new Chess(fen);}catch{return new Chess();}},[fen]);
+  const boardRows=useMemo(()=>{
+    const rows=boardPosition.board().map((row,ri)=>row.map((piece,fi)=>({
+      square:(String.fromCharCode(97+fi)+(8-ri)) as Square,
+      piece
+    })));
+    return orientation==='black'?rows.reverse().map(row=>row.reverse()):rows;
+  },[boardPosition,orientation]);
+  const pieceGlyph=(piece:{type:string;color:'w'|'b'}|null)=>{
+    if(!piece)return '';
+    const glyphs:Record<string,string>={wp:'♙',wn:'♘',wb:'♗',wr:'♖',wq:'♕',wk:'♔',bp:'♟',bn:'♞',bb:'♝',br:'♜',bq:'♛',bk:'♚'};
+    return glyphs[piece.color+piece.type]||'';
+  };
+  const clickBoardSquare=(square:Square)=>{
+    if(!puzzle||!canContinue||loading)return;
+    const piece=boardPosition.get(square);
+    if(!selectedSquare){
+      if(piece&&piece.color===boardPosition.turn())setSelectedSquare(square);
+      return;
+    }
+    if(selectedSquare===square){setSelectedSquare(null);return;}
+    const ok=onDrop({sourceSquare:selectedSquare,targetSquare:square});
+    if(ok){setSelectedSquare(null);return;}
+    if(piece&&piece.color===boardPosition.turn())setSelectedSquare(square);
+    else setSelectedSquare(null);
+  };
   const remaining=timeLimit?Math.max(0,timeLimit-elapsed):0;
   const formatTime=(n:number)=>Math.floor(n/60).toString().padStart(2,'0')+':'+(n%60).toString().padStart(2,'0');
   const loadPuzzle=useCallback(async()=>{
@@ -63,7 +90,7 @@ export function TacticalPuzzles(){
       const response=await fetch(url.toString(),{headers:{Accept:'application/json'}});
       if(!response.ok)throw new Error('Lichess không trả câu đố theo chủ đề (HTTP '+response.status+'). Thử Daily Puzzle nếu API yêu cầu xác thực.');
       const next=makePuzzle(await response.json() as LichessPuzzlePayload);
-      setPuzzle(next);setFen(next.fen);setOrientation(next.side);setStartedAt(Date.now());
+      setPuzzle(next);setFen(next.fen);setOrientation(next.side);setSelectedSquare(null);setStartedAt(Date.now());
       setStatus('Đã tải câu đố '+next.id+'. '+currentAngle.description);
     }catch(error){setStatus('Chưa tải được câu đố theo lựa chọn: '+(error instanceof Error?error.message:'Lỗi kết nối'));}
     finally{setLoading(false);}
@@ -73,7 +100,7 @@ export function TacticalPuzzles(){
     try{
       const response=await fetch('https://lichess.org/api/puzzle/daily',{headers:{Accept:'application/json'}});
       if(!response.ok)throw new Error('Lichess trả về mã '+response.status+'.');
-      const next=makePuzzle(await response.json() as LichessPuzzlePayload);setPuzzle(next);setFen(next.fen);setOrientation(next.side);setStartedAt(Date.now());setStatus('Daily Puzzle đã tải. Hãy tìm chuỗi nước giải chính xác.');
+      const next=makePuzzle(await response.json() as LichessPuzzlePayload);setPuzzle(next);setFen(next.fen);setOrientation(next.side);setSelectedSquare(null);setStartedAt(Date.now());setStatus('Daily Puzzle đã tải. Hãy tìm chuỗi nước giải chính xác.');
     }catch(error){setStatus('Không tải được Daily Puzzle: '+(error instanceof Error?error.message:'Lỗi kết nối'));}
     finally{setLoading(false);}
   },[]);
@@ -110,7 +137,7 @@ export function TacticalPuzzles(){
     }else setStatus('Chính xác. Đối thủ đã đáp trả theo biến thể lời giải — tìm nước tiếp theo.');
     return true;
   };
-  const reset=()=>{if(!puzzle)return;setFen(puzzle.fen);setStep(0);setSolved(false);setTimedOut(false);setHintLevel(0);setShowSolution(false);setMistakes(0);setStartedAt(Date.now());setElapsed(0);setStatus('Đã đặt lại thế cờ. Hãy tìm lời giải.');};
+  const reset=()=>{if(!puzzle)return;setFen(puzzle.fen);setSelectedSquare(null);setStep(0);setSolved(false);setTimedOut(false);setHintLevel(0);setShowSolution(false);setMistakes(0);setStartedAt(Date.now());setElapsed(0);setStatus('Đã đặt lại thế cờ. Hãy tìm lời giải.');};
   const formatSolution=()=>{if(!puzzle)return '';const g=new Chess(puzzle.fen);return puzzle.solution.map(moveUci=>{try{return g.move({from:moveUci.slice(0,2) as Square,to:moveUci.slice(2,4) as Square,promotion:(moveUci[4]||'q') as 'q'|'r'|'b'|'n'}).san;}catch{return moveUci;}}).join(' ');};
   const solutionExplanation=()=>{if(!puzzle)return '';const first=puzzle.themes.find(t=>hintText[t]);return first?hintText[first]:'Chuỗi nước giải đã được kiểm tra tính hợp lệ với chess.js. Hãy quan sát nước đầu tiên tạo ra đe dọa và cách đối thủ buộc phải đáp trả.';};
   const currentHint=()=>{
@@ -127,7 +154,18 @@ export function TacticalPuzzles(){
     <div className="tactics-filter-bar"><label>CHỦ ĐỀ<select value={angle} onChange={e=>setAngle(e.target.value)}>{angles.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select></label><label>ĐỘ KHÓ<select value={difficulty} onChange={e=>setDifficulty(e.target.value as Difficulty)}><option value="easiest">Dễ nhất</option><option value="easier">Dễ</option><option value="normal">Tiêu chuẩn</option><option value="harder">Khó</option><option value="hardest">Khó nhất</option></select></label><label>GIỚI HẠN THỜI GIAN<select value={timeLimit} onChange={e=>setTimeLimit(Number(e.target.value))}><option value={0}>Không giới hạn</option><option value={60}>1 phút</option><option value={90}>90 giây</option><option value={180}>3 phút</option><option value={300}>5 phút</option></select></label><button className="tactics-primary" onClick={()=>void loadPuzzle()} disabled={loading}>Tải câu đố theo chủ đề</button><button onClick={()=>void loadDaily()} disabled={loading}>Daily Puzzle</button></div>
     <div className="tactics-dashboard"><div className="tactics-board-card"><div className="tactics-card-head"><div><span className="tactics-eyebrow">PUZZLE CHALLENGE</span><h3>{puzzle?'Puzzle #'+puzzle.id:'Đang chờ dữ liệu câu đố'}</h3></div><span className={'tactics-live '+(loading?'loading':'')}>{loading?'SYNCING':'LICHESS DATA'}</span></div>
       <div className="tactics-board-meta"><span>FEN hiện tại</span><code>{puzzle?fen:'—'}</code><button onClick={()=>setOrientation(v=>v==='white'?'black':'white')} disabled={!puzzle}>⇅ Xoay bàn</button></div>
-      <div className="tactics-board-shell"><Chessboard options={{position:fen,boardOrientation:orientation,allowDragging:!!puzzle&&canContinue&&!loading,onPieceDrop:onDrop,showNotation:true,animationDurationInMs:180,boardStyle:{borderRadius:10,boxShadow:'0 18px 55px #0007'},darkSquareStyle:{backgroundColor:'#23364e'},lightSquareStyle:{backgroundColor:'#dce9f4'}}}/></div>
+      <div className="tactics-board-shell tactics-native-board" role="group" aria-label="Bàn cờ câu đố chiến thuật">
+        <div className="tactics-native-rank-labels">{Array.from({length:8},(_,i)=><span key={i}>{orientation==='white'?8-i:i+1}</span>)}</div>
+        <div className="tactics-native-grid">{boardRows.flat().map(({square,piece})=>{
+          const file=square.charCodeAt(0)-97,rank=Number(square[1]);
+          const light=(file+rank)%2===0,selected=selectedSquare===square;
+          return <button type="button" key={square} className={'tactics-native-square '+(light?'light':'dark')+(selected?' selected':'')} onClick={()=>clickBoardSquare(square)} aria-label={square+(piece?' '+piece.color+piece.type:'')}>
+            {piece&&<span className={'tactics-native-piece '+(piece.color==='w'?'white-piece':'black-piece')}>{pieceGlyph(piece)}</span>}
+            {selected&&<i className="selected-dot"/>}
+          </button>;
+        })}</div>
+        <div className="tactics-native-files">{(orientation==='white'?'abcdefgh':'hgfedcba').split('').map(c=><span key={c}>{c}</span>)}</div>
+      </div>
       <div className={'tactics-status '+(solved?'success':'')}><span className="tactics-status-dot"/>{status}</div>
       <div className="tactics-controls"><button className="tactics-primary" onClick={()=>void loadPuzzle()} disabled={loading}>{loading?'Đang tải…':'↻ Câu đố cùng chủ đề'}</button><button onClick={()=>setHintLevel(v=>Math.min(3,v+1))} disabled={!puzzle||!canContinue||hintLevel>=3}>✧ Gợi ý ({hintLevel}/3)</button><button onClick={reset} disabled={!puzzle}>Đặt lại</button><button onClick={()=>setShowSolution(true)} disabled={!puzzle||solved}>Xem lời giải</button></div>
       {hintLevel>0&&puzzle&&<div className="tactics-hint"><b>Gợi ý cấp {hintLevel}/3</b><span>{currentHint()}</span></div>}
