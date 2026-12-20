@@ -281,3 +281,5 @@
 .analysis-detail{display:grid;gap:8px}.analysis-detail>div:not(.detail-heading){font-size:9px}.analysis-detail .detail-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.analysis-detail small{display:block;padding:7px 8px;border-radius:6px;background:rgba(255,255,255,.035);color:#d6c9a8;font-size:8px;line-height:1.5;overflow-wrap:anywhere}
 @media(max-width:720px){.review-move-heading{align-items:flex-start;flex-direction:column}.review-move-tools{width:100%;align-items:end}.review-move-tools label{flex:1}.review-move-tools select{width:100%}.review-move-summary{grid-template-columns:1fr 1fr}.review-move-summary>div:last-child{grid-column:1/-1}.review-move-summary .review-best-line{grid-column:1/-1}}
 @media(max-width:480px){.review-move-header{padding:10px}.review-move-tools{align-items:stretch;flex-direction:column}.review-move-tools button{min-height:36px}.review-move-summary{grid-template-columns:1fr 1fr}.review-move-summary b{font-size:10px}}
+
+.mark-dot.missed-win{background:#d95f54}.mark-text.missed-win{color:#d15e53}.mark-text.excellent{color:#5c9fcf}.mark-text.good{color:#789a82}
