@@ -4,3 +4,9 @@ Upstream Stockfish.js: https://github.com/nmrugg/stockfish.js
 Upstream Stockfish engine: https://github.com/official-stockfish/Stockfish
 This distribution is licensed under GNU General Public License version 3 (GPL-3.0).
 The Lite build uses a smaller neural network than the Full build. See COPYING.txt.
+
+Lichess puzzle data:
+https://database.lichess.org/#puzzles
+Lichess states that its database exports, including puzzles, are released under Creative Commons CC0. Bách's Chess requests individual puzzles from the Lichess API and validates the returned solution moves with chess.js; it does not redistribute the full puzzle database.
+Syzygy Tablebase lookups are requested from:
+https://tablebase.lichess.org/
