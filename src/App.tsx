@@ -82,6 +82,14 @@ function explainSuggestedMove(fen:string,uci:string){
   }catch{return 'Stockfish đề xuất phương án này theo đánh giá và biến thể tìm được.';}
 }
 type AppScreen = 'home' | 'setup' | 'game' | 'lessons' | 'openings' | 'tactics' | 'endgames' | 'coach' | 'chesscom' | 'grandmaster';
+function getInitialAppScreen():AppScreen{
+  const params=new URLSearchParams(window.location.search);
+  if(params.get('tactical')==='1')return 'tactics';
+  if(params.get('opening')==='1')return 'openings';
+  if(params.get('endgame')==='1')return 'endgames';
+  if(params.get('coach')==='1')return 'coach';
+  return 'home';
+}
 type ChessLesson = { id:string; title:string; level:string; duration:string; description:string; instruction:string; fen:string; from:Square; to:Square; success:string; theory:string };
 const CHESS_LESSONS:ChessLesson[] = [
   {id:'pawn',title:'Quân Tốt: bước đi đầu tiên',level:'Nhập môn',duration:'3 phút',description:'Hiểu cách Tốt di chuyển và vì sao kiểm soát trung tâm quan trọng.',instruction:'Kéo Tốt trắng từ e2 lên e4. Tốt ở vị trí ban đầu có thể đi một hoặc hai ô về phía trước.',fen:'4k3/8/8/8/8/8/4P3/4K3 w - - 0 1',from:'e2',to:'e4',success:'Chính xác! Tốt đã chiếm trung tâm và mở đường phát triển cho các quân phía sau.',theory:'Tốt đi thẳng một ô. Từ vị trí ban đầu, nó có thể đi hai ô nếu cả hai ô phía trước đều trống. Tốt ăn chéo, không ăn thẳng.'},
@@ -228,7 +236,7 @@ export default function App(){
   const account = useChessAccount();
   const ratedGameRef = useRef('');
   const [lastRatingResult, setLastRatingResult] = useState<{old_rating:number;new_rating:number;rating_change:number;games_played:number;result:number}|null>(null);
-  const [screen,setScreen]=useState<AppScreen>('home');
+  const [screen,setScreen]=useState<AppScreen>(getInitialAppScreen);
   const [savedGameAvailable,setSavedGameAvailable]=useState(()=>Boolean(localStorage.getItem('bach-chess-last-game-v1')));
   const [externalGame,setExternalGame]=useState(false);
   const [importedGameLabel,setImportedGameLabel]=useState('');
