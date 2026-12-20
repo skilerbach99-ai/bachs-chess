@@ -582,3 +582,68 @@
 .tactics-native-square:focus-visible{outline:3px solid #f5d66f;outline-offset:-3px}
 .dark .tactics-native-rank-labels,.dark .tactics-native-files{color:#c2d0db}
 @media(max-width:640px){.tactics-native-board{grid-template-columns:16px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 15px}.tactics-native-piece{font-size:clamp(19px,7vw,37px)}.tactics-native-rank-labels,.tactics-native-files{font-size:8px}}
+
+/* Owner admin console */
+.admin-nav{position:relative}.admin-nav em{margin-left:auto;padding:3px 5px;border:1px solid #d5b56966;border-radius:4px;color:#dbbd74;font-size:6px;font-style:normal;font-weight:900;letter-spacing:.8px}
+.admin-page{width:100%;max-width:1500px;margin:0 auto;padding:0 0 35px;color:var(--text)}
+.admin-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:25px 28px;border:1px solid rgba(208,174,105,.28);border-radius:16px;background:radial-gradient(circle at 84% 22%,rgba(210,173,93,.2),transparent 30%),linear-gradient(115deg,#14243a,#091522);box-shadow:0 12px 35px #0002}
+.admin-hero .eyebrow{color:#d9bc75;font-size:8px;font-weight:900;letter-spacing:2px}.admin-hero h2{margin:8px 0;color:#f3e5c0;font:800 clamp(23px,3vw,34px) Georgia,serif}.admin-hero p{max-width:720px;margin:0;color:#b9c5d0;font-size:10px;line-height:1.7}
+.admin-shield{display:grid;place-items:center;flex:none;width:86px;height:86px;border:1px solid #d9b96b66;border-radius:20px;background:#d5ad5e14;color:#e6c978;font-size:46px;box-shadow:inset 0 0 20px #d5ad5e0b}.admin-shield small{color:#d2ba80;font-size:6px;font-weight:900;letter-spacing:1.3px}
+.admin-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:13px 0}
+.admin-stat-grid article{display:grid;gap:5px;padding:14px;border:1px solid var(--border);border-radius:10px;background:var(--card)}
+.admin-stat-grid small{color:var(--muted);font-size:7px;font-weight:900;letter-spacing:1.2px}.admin-stat-grid b{color:var(--text);font-size:25px;font-weight:900;font-variant-numeric:tabular-nums}.admin-stat-grid span{color:var(--muted);font-size:8px}
+.admin-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:15px 0 11px}
+.admin-tabs{display:flex;gap:5px;padding:4px;border:1px solid var(--border);border-radius:9px;background:var(--card)}
+.admin-tabs button{border:0;border-radius:6px;padding:8px 13px;background:transparent;color:var(--muted);font-size:9px;font-weight:900;cursor:pointer}
+.admin-tabs button.active{background:#d3ae5c;color:#192337;box-shadow:0 2px 8px #0002}
+.admin-refresh{border:1px solid var(--border);border-radius:7px;padding:8px 12px;background:var(--card);color:var(--text);font-size:9px;font-weight:900;cursor:pointer}.admin-refresh:disabled{opacity:.5}
+.admin-alert{margin:10px 0;padding:10px 13px;border-radius:8px;font-size:9px;line-height:1.5}.admin-alert.error{border:1px solid #b95d594d;background:#b94f4012;color:#cb786d}.admin-alert.success{border:1px solid #5b9d7140;background:#4a9d5e12;color:#58a36a}
+.admin-members-layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(340px,.95fr);gap:12px;align-items:start}
+.admin-members-card,.admin-detail-card,.admin-action-card,.admin-audit-card{min-width:0;padding:15px;border:1px solid var(--border);border-radius:12px;background:var(--card);box-shadow:0 6px 20px #0000000a}
+.admin-detail-column{display:grid;gap:11px}
+.admin-card-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.admin-card-heading>div{display:grid;gap:3px}.admin-card-heading small{color:var(--muted);font-size:7px;font-weight:900;letter-spacing:1.25px}.admin-card-heading h3{margin:0;color:var(--text);font:800 14px Manrope,sans-serif}.admin-card-heading>span{color:var(--muted);font-size:8px}
+.admin-filters{display:grid;grid-template-columns:minmax(0,1fr) 155px;gap:7px;margin-bottom:10px}
+.admin-filters input,.admin-filters select,.admin-action-card input,.admin-action-card textarea{width:100%;min-width:0;border:1px solid var(--border);border-radius:7px;padding:9px 10px;background:var(--panel);color:var(--text);font:9px Manrope,sans-serif;outline:none}
+.admin-filters input:focus,.admin-filters select:focus,.admin-action-card input:focus,.admin-action-card textarea:focus{border-color:#c8a65e;box-shadow:0 0 0 2px #c8a65e20}
+.admin-user-list{display:grid;gap:6px;max-height:650px;overflow:auto}
+.admin-user-row{display:grid;grid-template-columns:36px minmax(0,1fr) 48px 75px;align-items:center;gap:8px;width:100%;padding:9px;border:1px solid transparent;border-radius:8px;background:var(--panel);color:var(--text);text-align:left;cursor:pointer}
+.admin-user-row:hover{border-color:var(--border)}.admin-user-row.selected{border-color:#c7a354;background:color-mix(in srgb,var(--panel),#d5b56d 12%);box-shadow:inset 2px 0 #d3b267}
+.admin-user-avatar,.admin-profile-avatar{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:linear-gradient(140deg,#d7ba77,#9e7836);color:#1c2736;font-size:14px;font-weight:900}
+.admin-user-main{display:grid;gap:3px;min-width:0}.admin-user-main>b,.admin-user-main>small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.admin-user-main>b{color:var(--text);font-size:9px}.admin-user-main small{color:var(--muted);font-size:7px}
+.admin-user-main em{margin-left:5px;padding:2px 4px;border-radius:3px;background:#d4b56d2b;color:#bc954a;font-size:6px;font-style:normal;font-weight:900}
+.admin-user-rating{display:grid;gap:1px;text-align:center}.admin-user-rating b{color:var(--text);font-size:12px;font-variant-numeric:tabular-nums}.admin-user-rating small{color:var(--muted);font-size:6px;font-weight:900}
+.admin-user-status{justify-self:end;padding:4px 6px;border-radius:5px;font-size:6px;font-weight:900;letter-spacing:.4px;white-space:nowrap}
+.admin-user-status.active{background:#3c9d5c1c;color:#5aaf72}.admin-user-status.banned{background:#c9564a20;color:#d7786e}
+.admin-profile-head{display:flex;align-items:center;gap:10px;padding:11px;border:1px solid var(--border);border-radius:8px;background:var(--panel)}
+.admin-profile-avatar{width:42px;height:42px;font-size:18px}.admin-profile-head>div{display:grid;gap:4px;min-width:0}.admin-profile-head b{color:var(--text);font-size:11px}.admin-profile-head small{overflow-wrap:anywhere;color:var(--muted);font-size:8px}
+.admin-profile-meta{display:grid;gap:7px;margin:12px 0}.admin-profile-meta>div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px}.admin-profile-meta dt{color:var(--muted);font-size:8px}.admin-profile-meta dd{margin:0;overflow-wrap:anywhere;color:var(--text);font-size:8px;text-align:right}
+.admin-player-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;padding:10px;border-radius:8px;background:var(--panel)}
+.admin-player-stats>div{display:grid;gap:3px;text-align:center}.admin-player-stats b{color:var(--text);font-size:15px;font-variant-numeric:tabular-nums}.admin-player-stats small{color:var(--muted);font-size:7px}
+.admin-ban-reason{display:grid;gap:4px;margin-top:10px;padding:9px;border:1px solid #c65e533c;border-radius:7px;background:#c9584810}.admin-ban-reason b{color:#cb796e;font-size:8px}.admin-ban-reason span,.admin-ban-reason small{color:var(--muted);font-size:8px;line-height:1.5}
+.admin-action-card .admin-card-heading{margin-bottom:10px}
+.admin-action-card>label{display:grid;gap:5px;margin:9px 0;color:var(--muted);font-size:8px;font-weight:800}
+.admin-action-card input{max-width:220px}.admin-action-card textarea{min-height:64px;resize:vertical}
+.admin-elo-preview{display:flex;align-items:center;justify-content:center;gap:10px;padding:10px;margin:10px 0;border-radius:7px;background:var(--panel);color:var(--muted);font-size:9px}.admin-elo-preview strong{color:var(--text);font-size:14px}.admin-elo-preview b{color:#b59a5c}
+.admin-action-primary,.admin-action-danger{display:block;width:100%;padding:10px;border:0;border-radius:7px;background:linear-gradient(110deg,#d7bb78,#b28b43);color:#1b2737;font-size:9px;font-weight:900;cursor:pointer}
+.admin-action-danger{background:linear-gradient(110deg,#c96559,#963d38);color:#fff}.admin-action-primary:disabled,.admin-action-danger:disabled{opacity:.45;cursor:not-allowed}
+.ban-action-card>p{color:var(--muted);font-size:8px;line-height:1.6}
+.admin-protected-note{padding:10px;border:1px solid #d1b56a44;border-radius:7px;background:#d4b56a10;color:#bba36d;font-size:8px;line-height:1.6}
+.admin-empty{padding:28px 12px;color:var(--muted);font-size:9px;text-align:center;line-height:1.6}
+.admin-audit-card{margin-top:5px}.admin-audit-list{display:grid;gap:7px}.admin-audit-list article{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--panel)}
+.admin-audit-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:#d2b16a21;color:#c4a45e;font-size:15px;font-weight:900}.admin-audit-icon.ban{background:#c65e531c;color:#c76d62}.admin-audit-icon.unban{background:#4e9e641c;color:#5ca16d}
+.admin-audit-main{display:grid;gap:3px;min-width:0}.admin-audit-main>b{color:var(--text);font-size:9px}.admin-audit-main p{margin:0;color:var(--muted);font-size:8px;line-height:1.5}.admin-audit-main small{color:var(--muted);font-size:7px}
+.admin-audit-list article>strong{font-size:12px}.admin-audit-list article>strong.positive{color:#5eaa71}.admin-audit-list article>strong.negative{color:#ce7468}
+.admin-security-note{margin-top:12px;padding:11px 13px;border:1px solid #d1b56a33;border-radius:8px;background:#d2b15e0b;color:var(--muted);font-size:8px;line-height:1.65}.admin-security-note b{color:#b89a5d}
+.account-banned-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:20px;background:rgba(4,9,15,.93);backdrop-filter:blur(8px)}
+.account-banned-overlay>section{width:min(480px,100%);padding:28px;border:1px solid #c35a4c66;border-radius:15px;background:linear-gradient(145deg,#1d2930,#111a20);color:#f0eeea;box-shadow:0 25px 80px #0008}
+.admin-ban-mark{display:grid;place-items:center;width:54px;height:54px;margin-bottom:13px;border-radius:15px;background:#c3564c20;color:#df796c;font-size:29px}
+.account-banned-overlay .eyebrow{color:#d1b46d;font-size:8px;font-weight:900;letter-spacing:1.4px}.account-banned-overlay h2{margin:8px 0;color:#f2e2c4;font-size:23px}.account-banned-overlay p{color:#c0c8cb;font-size:10px;line-height:1.7}.account-ban-message{padding:10px;border-left:3px solid #cb6e62;background:#c55d5017;color:#e6c3b8;font-size:9px;line-height:1.6}.account-ban-help{margin-top:14px}
+.dark .admin-members-card,.dark .admin-detail-card,.dark .admin-action-card,.dark .admin-audit-card{border-color:#3a4b43;background:linear-gradient(145deg,#1d2b24,#17231d)}
+.dark .admin-filters input,.dark .admin-filters select,.dark .admin-action-card input,.dark .admin-action-card textarea,.dark .admin-user-row,.dark .admin-profile-head,.dark .admin-player-stats,.dark .admin-elo-preview,.dark .admin-audit-list article{border-color:#3c5144;background:#17231d;color:#dce6dc}
+.dark .admin-user-main>b,.dark .admin-profile-head b,.dark .admin-profile-meta dd,.dark .admin-player-stats b,.dark .admin-audit-main>b{color:#dce8dc}
+.dark .admin-profile-meta dt,.dark .admin-user-main small,.dark .admin-card-heading>span,.dark .admin-stat-grid span{color:#a0b2a0}
+.dark .admin-user-row.selected{border-color:#a78c52;background:#29372b}
+.dark .admin-hero{border-color:#66583a}
+@media(max-width:1000px){.admin-members-layout{grid-template-columns:1fr}.admin-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-user-list{max-height:420px}}
+@media(max-width:600px){.admin-hero{padding:18px}.admin-shield{width:66px;height:66px;border-radius:15px;font-size:34px}.admin-filters{grid-template-columns:1fr}.admin-stat-grid{gap:7px}.admin-stat-grid article{padding:11px}.admin-user-row{grid-template-columns:32px minmax(0,1fr) 42px}.admin-user-status{grid-column:2/4;justify-self:start}.admin-profile-meta>div{grid-template-columns:100px minmax(0,1fr)}.admin-player-stats{gap:2px;padding:8px}.admin-player-stats b{font-size:12px}.admin-toolbar{align-items:stretch}.admin-tabs{flex:1}.admin-tabs button{flex:1;padding:8px 7px}.admin-refresh{white-space:nowrap}}
