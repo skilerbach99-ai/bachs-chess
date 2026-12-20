@@ -28,6 +28,60 @@ type ReviewQuality = 'fast' | 'balanced' | 'deep';
 type Variation = { multipv:number; cp:number|null; mate:number|null; pv:string; depth:number; nodes:number };
 type SearchResult = { bestmove:string; cp:number|null; mate:number|null; variations:Variation[]; depth:number; nodes:number };
 type SearchOptions = { multiPV?:number; threads?:number; hash?:number; skill?:number; limitStrength?:boolean; elo?:number; moveOverhead?:number };
+
+type BotProfile = {
+  id:string; name:string; title:string; elo:number; icon:string; description:string;
+  skillLevel:number; thinkMs:number; depth:number; multiPV:number; useLimitStrength:boolean;
+  randomLegalChance:number; rankWeights:number[];
+};
+const BOT_PROFILES:BotProfile[]=[
+  {id:'dao-xuan-bach',name:'Đào Xuân Bách',title:'Beginner Bot',elo:300,icon:'♟',description:'Đối thủ nhập môn, ưu tiên học cách phát triển quân và nhận biết đòn đơn giản.',skillLevel:0,thinkMs:700,depth:7,multiPV:5,useLimitStrength:false,randomLegalChance:.24,rankWeights:[.18,.23,.24,.20,.15]},
+  {id:'nguyen-minh-khoi',name:'Nguyễn Minh Khôi',title:'Club Beginner',elo:700,icon:'♞',description:'Đối thủ nhẹ nhàng để luyện nguyên tắc khai cuộc và tránh mất quân.',skillLevel:1,thinkMs:950,depth:9,multiPV:4,useLimitStrength:false,randomLegalChance:.07,rankWeights:[.58,.25,.12,.05]},
+  {id:'le-dinh-thai',name:'Lê Đình Thái',title:'Club Player',elo:800,icon:'♘',description:'Đối thủ cơ bản, biết tận dụng các cơ hội chiến thuật đơn giản.',skillLevel:2,thinkMs:1150,depth:10,multiPV:4,useLimitStrength:false,randomLegalChance:.035,rankWeights:[.72,.18,.08,.02]},
+  {id:'trieu-huy',name:'IM Triệu Huy',title:'International Master · IM',elo:2400,icon:'♜',description:'Đối thủ trình độ cao, tính toán sâu và phản ứng nhanh với sai sót.',skillLevel:20,thinkMs:1850,depth:19,multiPV:2,useLimitStrength:true,randomLegalChance:0,rankWeights:[1]},
+  {id:'witty-alien',name:'CM Witty alien',title:'Candidate Master · CM',elo:2500,icon:'♝',description:'Đối thủ mạnh, ưu tiên biến chiến thuật và phương án chủ động.',skillLevel:20,thinkMs:2100,depth:20,multiPV:2,useLimitStrength:true,randomLegalChance:0,rankWeights:[1]},
+  {id:'gm-gia-bach',name:'GM Gia Bách',title:'Grandmaster · GM',elo:2800,icon:'♛',description:'Thử thách cao nhất trong danh sách, phân tích sâu và chọn phương án chính xác.',skillLevel:20,thinkMs:2450,depth:22,multiPV:1,useLimitStrength:true,randomLegalChance:0,rankWeights:[1]}
+];
+function getInitialBotProfileId(){
+  const saved=localStorage.getItem('cmai-bot-profile');
+  if(saved&&BOT_PROFILES.some(p=>p.id===saved))return saved;
+  const oldElo=Number(localStorage.getItem('cmai-setup-elo')||'700');
+  return BOT_PROFILES.reduce((best,p)=>Math.abs(p.elo-oldElo)<Math.abs(best.elo-oldElo)?p:best,BOT_PROFILES[0]).id;
+}
+function botThinkingTime(profile:BotProfile,minutes:number){
+  const factor=minutes===0?1.1:minutes<=1?.48:minutes<=3?.68:minutes<=5?.82:minutes<=10?1:minutes<=15?1.15:1.35;
+  return Math.max(350,Math.min(4500,Math.round(profile.thinkMs*factor)));
+}
+function chooseBotUci(position:Chess,result:SearchResult,profile:BotProfile){
+  const legal=position.moves({verbose:true});
+  if(!legal.length)return '(none)';
+  const toUci=(move:{from:string;to:string;promotion?:string})=>move.from+move.to+(move.promotion||'');
+  const legalSet=new Set(legal.map(toUci));
+  if(Math.random()<profile.randomLegalChance)return toUci(legal[Math.floor(Math.random()*legal.length)]);
+  const candidates=Array.from(new Set((result.variations||[]).map(v=>v.pv.trim().split(/\\s+/)[0]).filter(u=>legalSet.has(u))));
+  if(result.bestmove&&legalSet.has(result.bestmove)&&!candidates.includes(result.bestmove))candidates.unshift(result.bestmove);
+  if(!candidates.length)return result.bestmove&&legalSet.has(result.bestmove)?result.bestmove:toUci(legal[0]);
+  const weights=candidates.map((_,i)=>profile.rankWeights[i]??0);
+  const total=weights.reduce((sum,n)=>sum+n,0);
+  if(total<=0)return candidates[0];
+  let roll=Math.random()*total;
+  for(let i=0;i<candidates.length;i++){roll-=weights[i];if(roll<=0)return candidates[i];}
+  return candidates[0];
+}
+function explainSuggestedMove(fen:string,uci:string){
+  try{
+    const position=new Chess(fen);
+    const move=position.move({from:uci.slice(0,2) as Square,to:uci.slice(2,4) as Square,promotion:(uci[4]||'q') as 'q'|'r'|'b'|'n'});
+    if(!move)return 'Stockfish đề xuất phương án này sau khi so sánh các nước đi hợp lệ.';
+    if(position.isCheckmate())return 'Đây là nước chiếu hết. Không còn cách hợp lệ để Vua đối phương thoát chiếu.';
+    const reasons:string[]=[];
+    if(move.flags.includes('k')||move.flags.includes('q'))reasons.push('Nhập thành, đưa Vua về vị trí an toàn và kết nối hai Xe.');
+    if(move.flags.includes('c')||move.flags.includes('e'))reasons.push('Bắt quân đối phương, thay đổi tương quan vật chất.');
+    if(move.flags.includes('p'))reasons.push('Phong cấp Tốt, tạo thêm quân mạnh.');
+    if(position.isCheck())reasons.push('Tạo chiếu, buộc đối phương phải xử lý mối đe dọa.');
+    return reasons.length?reasons.join(' '):'Stockfish đánh giá đây là phương án tốt nhất trong các lựa chọn đã tìm kiếm. Hãy xem biến chính để theo dõi ý tưởng tiếp theo.';
+  }catch{return 'Stockfish đề xuất phương án này theo đánh giá và biến thể tìm được.';}
+}
 type AppScreen = 'home' | 'setup' | 'game' | 'lessons' | 'openings' | 'tactics' | 'endgames' | 'coach' | 'chesscom' | 'grandmaster';
 type ChessLesson = { id:string; title:string; level:string; duration:string; description:string; instruction:string; fen:string; from:Square; to:Square; success:string; theory:string };
 const CHESS_LESSONS:ChessLesson[] = [
@@ -152,7 +206,9 @@ export default function App(){
   const [savedGameAvailable,setSavedGameAvailable]=useState(()=>Boolean(localStorage.getItem('bach-chess-last-game-v1')));
   const [externalGame,setExternalGame]=useState(false);
   const [importedGameLabel,setImportedGameLabel]=useState('');
-  const [setupElo,setSetupElo]=useState(()=>Number(localStorage.getItem('cmai-setup-elo')||'1700'));
+  const [selectedBotId,setSelectedBotId]=useState(getInitialBotProfileId);
+  const [currentBotId,setCurrentBotId]=useState(getInitialBotProfileId);
+  const [setupElo,setSetupElo]=useState(()=>BOT_PROFILES.find(p=>p.id===getInitialBotProfileId())?.elo||700);
   const [setupMinutes,setSetupMinutes]=useState(10);
   const [setupSide,setSetupSide]=useState<Side>('white');
   const [selectedLesson,setSelectedLesson]=useState(0);
@@ -181,6 +237,8 @@ export default function App(){
   const [analyzing,setAnalyzing]=useState(false);
   const [analysisProgress,setAnalysisProgress]=useState({done:0,total:0});
   const [hint,setHint]=useState('');
+  const [hintReport,setHintReport]=useState<SearchResult|null>(null);
+  const [hintFen,setHintFen]=useState('');
   const [fenInput,setFenInput]=useState('');
   const [showFen,setShowFen]=useState(false);
   const [dark,setDark]=useState(()=>localStorage.getItem('cmai-dark')!=='off');
@@ -213,6 +271,9 @@ export default function App(){
   const historyRef=useRef(history); historyRef.current=history;
   const engineConfig=useMemo(()=>({quick:{depth:10,time:220},standard:{depth:14,time:450},deep:{depth:18,time:900},maximum:{depth:22,time:1600}}[engineMode]),[engineMode]);
   const engineOptions=useMemo(()=>({multiPV,threads:engineThreads,hash:engineHash,limitStrength,elo:targetElo,moveOverhead}),[multiPV,engineThreads,engineHash,limitStrength,targetElo,moveOverhead]);
+  const selectedBot=BOT_PROFILES.find(p=>p.id===selectedBotId)||BOT_PROFILES[1];
+  const activeBot=BOT_PROFILES.find(p=>p.id===currentBotId)||BOT_PROFILES[1];
+  const activeBotThinkMs=botThinkingTime(activeBot,minutes);
   const playSound=useCallback((kind:'move'|'capture'|'check'|'castle'|'promotion'|'end'|'click'|'start'|'mate'|'notification')=>{
     if(!soundOn||(kind==='move'&&!soundMoves)||(kind!=='move'&&!soundAlerts))return;
     try{
@@ -228,10 +289,15 @@ export default function App(){
   useEffect(()=>{localStorage.setItem('cmai-sound',soundOn?'on':'off');localStorage.setItem('cmai-volume',String(soundVolume));},[soundOn,soundVolume]);
   useEffect(()=>{localStorage.setItem('bach-chess-lessons',JSON.stringify(completedLessons));},[completedLessons]);
   useEffect(()=>{localStorage.setItem('cmai-setup-elo',String(setupElo));},[setupElo]);
-  useEffect(()=>{localStorage.setItem('cmai-engine-mode',engineMode);localStorage.setItem('cmai-multipv',String(multiPV));localStorage.setItem('cmai-board-theme',boardTheme);localStorage.setItem('cmai-dark',dark?'on':'off');localStorage.setItem('cmai-hash',String(engineHash));localStorage.setItem('cmai-elo',String(targetElo));localStorage.setItem('cmai-overhead',String(moveOverhead));},[engineMode,multiPV,boardTheme,dark,engineHash,targetElo,moveOverhead]);
+  useEffect(()=>{localStorage.setItem('cmai-engine-mode',engineMode);localStorage.setItem('cmai-multipv',String(multiPV));localStorage.setItem('cmai-board-theme',boardTheme);localStorage.setItem('cmai-dark',dark?'on':'off');localStorage.setItem('cmai-hash',String(engineHash));localStorage.setItem('cmai-elo',String(targetElo));localStorage.setItem('cmai-overhead',String(moveOverhead));localStorage.setItem('cmai-bot-profile',selectedBotId);},[engineMode,multiPV,boardTheme,dark,engineHash,targetElo,moveOverhead,selectedBotId]);
 
-  const newGame=useCallback((side=playerSide,mins=minutes)=>{setBotError('');setThinking(false);setExternalGame(false);setImportedGameLabel('');ratedGameRef.current='';setLastRatingResult(null);setScreen('game');const g=new Chess();setGame(g);gameRef.current=g;setGameFinished(false);setHistory([]);historyRef.current=[];setAnalysis([]);setEvalPoints([]);setReview(false);setShowGameReview(false);setReviewAutoStarted(false);setReviewIndex(0);setPlayerSide(side);setGameFinished(false);setMinutes(mins);setRemaining({white:mins*60,black:mins*60});setActive(true);setThinking(false);setHint('');setMessage(side==='white'?'Đến lượt bạn — quân Trắng.':'Bot đang suy nghĩ — quân Trắng.');playSound('start');},[playerSide,minutes,playSound]);
-  const startConfiguredGame=()=>{setTargetElo(setupElo);setLimitStrength(true);setLevel(levelFromElo(setupElo));newGame(setupSide,setupMinutes);};
+  const newGame=useCallback((side=playerSide,mins=minutes)=>{setHintReport(null);setHintFen('');setBotError('');setThinking(false);setExternalGame(false);setImportedGameLabel('');ratedGameRef.current='';setLastRatingResult(null);setScreen('game');const g=new Chess();setGame(g);gameRef.current=g;setGameFinished(false);setHistory([]);historyRef.current=[];setAnalysis([]);setEvalPoints([]);setReview(false);setShowGameReview(false);setReviewAutoStarted(false);setReviewIndex(0);setPlayerSide(side);setGameFinished(false);setMinutes(mins);setRemaining({white:mins*60,black:mins*60});setActive(true);setThinking(false);setHint('');setMessage(side==='white'?'Đến lượt bạn — quân Trắng.':'Bot đang suy nghĩ — quân Trắng.');playSound('start');},[playerSide,minutes,playSound]);
+  const startConfiguredGame=()=>{
+    const profile=BOT_PROFILES.find(p=>p.id===selectedBotId)||BOT_PROFILES[1];
+    setCurrentBotId(profile.id);setTargetElo(profile.elo);setLimitStrength(profile.useLimitStrength);setLevel(levelFromElo(profile.elo));
+    localStorage.setItem('cmai-bot-profile',profile.id);localStorage.setItem('cmai-elo',String(profile.elo));
+    newGame(setupSide,setupMinutes);
+  };
   const openLesson=(index:number)=>{const safe=Math.max(0,Math.min(CHESS_LESSONS.length-1,index));setSelectedLesson(safe);setLessonFen(CHESS_LESSONS[safe].fen);setLessonSolved(false);setLessonMessage('Hãy thực hiện nước đi được yêu cầu trên bàn cờ.');setScreen('lessons');};
   const resetLesson=()=>{setLessonFen(CHESS_LESSONS[selectedLesson].fen);setLessonSolved(false);setLessonMessage('Đã đặt lại thế cờ. Hãy thử lại.');};
   const onLessonPieceDrop=({sourceSquare,targetSquare}:any)=>{
@@ -255,32 +321,35 @@ export default function App(){
   const playMove=useCallback((from:Square,to:Square,promotion='q')=>{setBotError('');
     if(!active||gameRef.current.isGameOver()||thinking||review)return false;
     const g=new Chess(gameRef.current.fen());const before=g.fen();
-    try{const move=g.move({from,to,promotion});if(!move)return false;playSound(g.isCheckmate()?'mate':move.flags.includes('k')||move.flags.includes('q')?'castle':move.flags.includes('p')?'promotion':move.flags.includes('c')||move.flags.includes('e')?'capture':g.isCheck()?'check':'move');const item:Ply={san:move.san,fen:g.fen(),beforeFen:before,mover:move.color==='w'?'white':'black',from,to};const next=[...historyRef.current,item];historyRef.current=next;setHistory(next);setGame(g);gameRef.current=g;if(g.isGameOver())setGameFinished(true);setHint('');setMessage(g.isGameOver()? (g.isCheckmate()?'Chiếu hết!': 'Ván cờ kết thúc.') : g.isCheck()?'Chiếu vua!':g.turn()===(playerSide==='white'?'w':'b')?'Đến lượt bạn':'Bot đang suy nghĩ');return true;}catch{return false;}
+    try{const move=g.move({from,to,promotion});if(!move)return false;playSound(g.isCheckmate()?'mate':move.flags.includes('k')||move.flags.includes('q')?'castle':move.flags.includes('p')?'promotion':move.flags.includes('c')||move.flags.includes('e')?'capture':g.isCheck()?'check':'move');const item:Ply={san:move.san,fen:g.fen(),beforeFen:before,mover:move.color==='w'?'white':'black',from,to};const next=[...historyRef.current,item];historyRef.current=next;setHistory(next);setGame(g);gameRef.current=g;if(g.isGameOver())setGameFinished(true);setHint('');setHintReport(null);setHintFen('');setMessage(g.isGameOver()? (g.isCheckmate()?'Chiếu hết!': 'Ván cờ kết thúc.') : g.isCheck()?'Chiếu vua!':g.turn()===(playerSide==='white'?'w':'b')?'Đến lượt bạn':'Bot đang suy nghĩ');return true;}catch{return false;}
   },[active,thinking,review,playerSide,playSound]);
 
   const botMove=useCallback(async()=>{
-    const g=gameRef.current;
+    const g=gameRef.current,profile=BOT_PROFILES.find(p=>p.id===currentBotId)||BOT_PROFILES[1];
     if(!active||g.isGameOver()||review||g.turn()===(playerSide==='white'?'w':'b')||thinking||botError)return;
-    setThinking(true);setBotError('');setMessage(ready?'Stockfish đang tính nước đi…':'Đang khởi tạo Stockfish…');
+    const thinkMs=botThinkingTime(profile,minutes);
+    setThinking(true);setBotError('');setMessage(profile.name+' đang suy nghĩ…');
     try{
-      const result=await search(g.fen(),depthFor(level),undefined,{...engineOptions,multiPV:1,skill:limitStrength?20:Math.min(20,level*2+3)});
-      const uci=result.bestmove;
-      if(!uci||uci==='(none)')throw new Error('Stockfish không trả về nước đi hợp lệ. Hãy thử khởi động lại Bot.');
+      const [result]=await Promise.all([
+        search(g.fen(),profile.depth,thinkMs,{...engineOptions,multiPV:profile.multiPV,skill:profile.skillLevel,limitStrength:profile.useLimitStrength,elo:profile.elo}),
+        new Promise(resolve=>window.setTimeout(resolve,Math.max(300,Math.round(thinkMs*.82))))
+      ]);
+      const uci=chooseBotUci(g,result,profile);
+      if(!uci||uci==='(none)')throw new Error('Stockfish không trả về nước đi hợp lệ. Hãy thử lại Bot.');
       const from=uci.slice(0,2) as Square,to=uci.slice(2,4) as Square,promotion=(uci[4]||'q') as 'q'|'r'|'b'|'n';
-      const before=g.fen();
-      const move=g.move({from,to,promotion});
+      const before=g.fen(),move=g.move({from,to,promotion});
       if(!move)throw new Error('Nước UCI '+uci+' không hợp lệ trong thế cờ hiện tại. Bot đã tạm dừng để tránh lặp lỗi.');
       const sound=g.isCheckmate()?'mate':move.flags.includes('k')||move.flags.includes('q')?'castle':move.flags.includes('p')?'promotion':move.flags.includes('c')||move.flags.includes('e')?'capture':g.isCheck()?'check':'move';
       playSound(sound);
       const next=[...historyRef.current,{san:move.san,fen:g.fen(),beforeFen:before,mover:move.color==='w'?'white':'black',from,to} as Ply];
-      historyRef.current=next;setHistory(next);setGame(new Chess(g.fen()));
+      historyRef.current=next;setHistory(next);setGame(new Chess(g.fen()));setHint('');setHintReport(null);setHintFen('');
       if(g.isGameOver())setGameFinished(true);
       setMessage(g.isGameOver()?(g.isCheckmate()?'Chiếu hết!':'Ván cờ kết thúc.'):g.isCheck()?'Chiếu vua!':'Đến lượt bạn');
     }catch(error){
       const reason=error instanceof Error?error.message:String(error);
-      setBotError(reason);setMessage('Stockfish gặp lỗi: '+reason);
+      setBotError(reason);setMessage(profile.name+' gặp lỗi: '+reason);
     }finally{setThinking(false);}
-  },[active,playerSide,thinking,botError,review,search,level,engineOptions,playSound,limitStrength,ready]);
+  },[active,playerSide,thinking,botError,review,search,engineOptions,playSound,ready,currentBotId,minutes]);
   useEffect(()=>{
     if(active&&!game.isGameOver()&&!review&&game.turn()!==(playerSide==='white'?'w':'b')&&!thinking&&!botError){
       const id=window.setTimeout(()=>void botMove(),180);
@@ -290,7 +359,22 @@ export default function App(){
 
   const onPieceDrop=useCallback(({sourceSquare,targetSquare}:any)=>{if(!targetSquare)return false;return playMove(sourceSquare as Square,targetSquare as Square,'q');},[playMove]);
   const toggleFullscreen=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{setMessage('Trình duyệt hoặc thiết bị hiện tại không cho phép chế độ toàn màn hình.');}};
-  const askHint=async()=>{try{setMessage('Stockfish đang tìm gợi ý…');const r=await search(game.fen(),engineConfig.depth+2,engineConfig.time,{...engineOptions,multiPV});setVariations(r.variations);setHint(r.bestmove);setMessage(`Gợi ý Stockfish: ${r.bestmove} · depth ${r.depth} · ${r.nodes.toLocaleString('vi-VN')} nodes`);}catch(e){setMessage(String(e));}};
+  const askHint=async()=>{
+    const fen=gameRef.current.fen();
+    try{
+      setMessage('Stockfish đang tìm nước đi gợi ý…');
+      const r=await search(fen,Math.max(15,engineConfig.depth+3),Math.max(1300,engineConfig.time*2),{...engineOptions,multiPV:3,skill:20,limitStrength:false,elo:2800});
+      const probe=new Chess(fen),best=r.bestmove;
+      if(!best||best==='(none)'||!probe.move({from:best.slice(0,2) as Square,to:best.slice(2,4) as Square,promotion:(best[4]||'q') as 'q'|'r'|'b'|'n'}))throw new Error('Engine chưa tìm được nước đi hợp lệ.');
+      setHintFen(fen);setHintReport(r);setVariations(r.variations);setHint(best);
+      setMessage('Đã tìm được gợi ý. Quan sát mũi tên xanh, biến chính và đánh giá trước khi quyết định.');
+    }catch(e){setMessage(e instanceof Error?e.message:String(e));}
+  };
+  const playSuggestedMove=()=>{
+    if(!hint||!hintFen||hintFen!==gameRef.current.fen())return;
+    playMove(hint.slice(0,2) as Square,hint.slice(2,4) as Square,hint[4]||'q');
+    setHint('');setHintReport(null);setHintFen('');
+  };
 
   const analyzeGame=async()=>{
     if(!history.length){setMessage('Chưa có nước đi để phân tích.');return;}
@@ -391,10 +475,10 @@ export default function App(){
   useEffect(()=>{
     if(history.length===0)return;
     try{
-      localStorage.setItem('bach-chess-last-game-v1',JSON.stringify({pgn,fen:game.fen(),history,playerSide,botElo:targetElo,minutes,remaining,finished:gameFinished||game.isGameOver(),externalGame,importedGameLabel,savedAt:new Date().toISOString()}));
+      localStorage.setItem('bach-chess-last-game-v1',JSON.stringify({pgn,fen:game.fen(),history,playerSide,botElo:targetElo,botProfileId:currentBotId,minutes,remaining,finished:gameFinished||game.isGameOver(),externalGame,importedGameLabel,savedAt:new Date().toISOString()}));
       setSavedGameAvailable(true);
     }catch(error){console.warn('Không thể tự động lưu ván cờ.',error);}
-  },[pgn,game,history,playerSide,targetElo,minutes,remaining,gameFinished,externalGame,importedGameLabel]);
+  },[pgn,game,history,playerSide,targetElo,currentBotId,minutes,remaining,gameFinished,externalGame,importedGameLabel]);
 
   const importFen=()=>{try{const g=new Chess(fenInput.trim());setExternalGame(false);setImportedGameLabel('');setGame(g);gameRef.current=g;setGameFinished(false);setHistory([]);historyRef.current=[];setAnalysis([]);setEvalPoints([]);setReview(false);setActive(true);setMessage('Đã tải thế cờ FEN.');setShowFen(false);}catch{setMessage('FEN không hợp lệ.');}};
   const downloadPgn=()=>{const blob=new Blob([pgn],{type:'application/x-chess-pgn'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='chess-master-ai.pgn';a.click();URL.revokeObjectURL(url);};
@@ -402,9 +486,9 @@ export default function App(){
   const resumeSavedGame=()=>{
     try{
       const raw=localStorage.getItem('bach-chess-last-game-v1');if(!raw)throw new Error('Không có ván cờ đã lưu.');
-      const saved=JSON.parse(raw) as {fen:string;history:Ply[];playerSide:Side;minutes:number;remaining:{white:number;black:number};finished:boolean;externalGame?:boolean;importedGameLabel?:string};
+      const saved=JSON.parse(raw) as {fen:string;history:Ply[];playerSide:Side;minutes:number;remaining:{white:number;black:number};finished:boolean;externalGame?:boolean;importedGameLabel?:string;botProfileId?:string};
       const restored=new Chess(saved.fen);if(!Array.isArray(saved.history))throw new Error('Dữ liệu lịch sử ván cờ không hợp lệ.');
-      setExternalGame(Boolean(saved.externalGame));setImportedGameLabel(saved.importedGameLabel||'');setGame(restored);gameRef.current=restored;setHistory(saved.history);historyRef.current=saved.history;
+      setExternalGame(Boolean(saved.externalGame));setImportedGameLabel(saved.importedGameLabel||'');if(saved.botProfileId&&BOT_PROFILES.some(p=>p.id===saved.botProfileId))setCurrentBotId(saved.botProfileId);setGame(restored);gameRef.current=restored;setHistory(saved.history);historyRef.current=saved.history;
       setPlayerSide(saved.playerSide||'white');setMinutes(Number(saved.minutes)||0);setRemaining(saved.remaining||{white:0,black:0});
       const finished=Boolean(saved.finished||restored.isGameOver());setGameFinished(finished);setActive(!finished);
       setReview(false);setReviewIndex(saved.history.length);setShowGameReview(false);setReviewAutoStarted(false);setAnalysis([]);setEvalPoints([]);
@@ -430,7 +514,7 @@ export default function App(){
       setPlayerSide(playerSide);setGameFinished(true);setActive(false);setThinking(false);
       setAnalysis([]);setEvalPoints([]);setAnalyzing(false);setAnalysisProgress({done:0,total:plies.length});
       setReview(false);setReviewIndex(plies.length);setReviewAutoStarted(true);setShowGameReview(false);setTab('analysis');
-      setHint('');setVariations([]);setLastRatingResult(null);ratedGameRef.current='';
+      setHint('');setHintReport(null);setHintFen('');setVariations([]);setLastRatingResult(null);ratedGameRef.current='';
       setScreen('game');setMessage('Đã nhập PGN từ Chess.com. Nhấn Analyze Game để phân tích bằng Stockfish của Bách’s Chess.');
     }catch(error){
       setMessage('Không thể nhập PGN Chess.com: '+(error instanceof Error?error.message:'PGN không hợp lệ.'));
@@ -623,9 +707,17 @@ export default function App(){
         <div className="setup-intro"><div className="eyebrow">NEW MATCH · VS COMPUTER</div><h2>Thiết lập trận đấu</h2><p>Chọn thời gian, sức mạnh của Bot và màu quân. Sau đó bàn cờ sẽ mở ở chế độ toàn màn hình chơi.</p></div>
         <div className="setup-step-grid">
           <section className="setup-step-card"><div className="step-heading"><span>01</span><div><h3>Chọn thời gian</h3><p>Thời gian cho mỗi bên</p></div></div><div className="time-mode-presets">{[{label:'BULLET · 1+0',value:1},{label:'BLITZ · 3+0',value:3},{label:'RAPID · 10+0',value:10},{label:'CLASSICAL · 30+0',value:30}].map(mode=><button type="button" key={mode.label} className={setupMinutes===mode.value?'selected':''} onClick={()=>setSetupMinutes(mode.value)}>{mode.label}</button>)}</div><div className="time-choice-grid">{times.map(t=><button key={t.value} className={setupMinutes===t.value?'choice-selected':''} onClick={()=>setSetupMinutes(t.value)}><strong>{t.value===0?'∞':t.value}</strong><small>{t.value===0?'Không giới hạn':'phút'}</small></button>)}</div></section>
-          <section className="setup-step-card"><div className="step-heading"><span>02</span><div><h3>Chọn Elo Bot</h3><p>Điều chỉnh sức mạnh Stockfish</p></div></div><div className="elo-choice-grid">{BOT_ELO_CHOICES.map((elo,i)=><button key={elo} className={setupElo===elo?'choice-selected':''} onClick={()=>setSetupElo(elo)}><strong>{elo}</strong><small>{['Khởi đầu','Dễ','Cơ bản','Trung cấp','Khá','Nâng cao','Chuyên gia','Thử thách'][i]}</small></button>)}</div><div className="elo-note">Elo giới hạn được gửi qua UCI_LimitStrength và UCI_Elo của Stockfish.</div></section>
+          <section className="setup-step-card bot-select-card"><div className="step-heading"><span>02</span><div><h3>Chọn đối thủ</h3><p>Sáu nhân vật Bot với phong cách và thời gian suy nghĩ riêng</p></div></div>
+            <div className="bot-profile-grid">{BOT_PROFILES.map(profile=><button type="button" key={profile.id} className={'bot-profile-card '+(selectedBotId===profile.id?'selected':'')} onClick={()=>{setSelectedBotId(profile.id);setSetupElo(profile.elo);localStorage.setItem('cmai-bot-profile',profile.id);}}>
+              <div className="bot-profile-top"><span className="bot-profile-avatar">{profile.icon}</span><span className="bot-profile-elo">{profile.elo} <small>ELO</small></span></div>
+              <strong>{profile.name}</strong><small className="bot-profile-title">{profile.title}</small><span className="bot-profile-description">{profile.description}</span>
+              <span className="bot-profile-time">⏱ ~{(profile.thinkMs/1000).toFixed(1)} giây / nước</span>
+              {selectedBotId===profile.id&&<span className="bot-profile-check">✓ Đã chọn</span>}
+            </button>)}</div>
+            <div className="elo-note">Các mức 700/800/300 là Elo mô phỏng để luyện tập, không phải Elo FIDE được chứng nhận. Stockfish có giới hạn UCI_Elo thấp nhất 1320; các Bot thấp hơn dùng Skill Level và lựa chọn biến thể/nước đi yếu hơn để tạo độ khó gần đúng.</div>
+          </section>
         </div>
-        <section className="setup-bottom-card"><div className="setup-side-picker"><div><b>Chọn màu quân</b><small>Bạn muốn đi trước hay sau?</small></div><div className="segmented"><button className={setupSide==='white'?'selected':''} onClick={()=>setSetupSide('white')}>♔ Trắng</button><button className={setupSide==='black'?'selected':''} onClick={()=>setSetupSide('black')}>♚ Đen</button></div></div><div className="setup-summary"><span>THỜI GIAN <b>{setupMinutes===0?'Không giới hạn':`${setupMinutes} phút`}</b></span><span>ĐỐI THỦ <b>Stockfish · {setupElo} Elo</b></span></div><button className="primary setup-start-button" onClick={startConfiguredGame}>Vào bàn cờ <span>→</span></button></section>
+        <section className="setup-bottom-card"><div className="setup-side-picker"><div><b>Chọn màu quân</b><small>Bạn muốn đi trước hay sau?</small></div><div className="segmented"><button className={setupSide==='white'?'selected':''} onClick={()=>setSetupSide('white')}>♔ Trắng</button><button className={setupSide==='black'?'selected':''} onClick={()=>setSetupSide('black')}>♚ Đen</button></div></div><div className="setup-summary"><span>THỜI GIAN <b>{setupMinutes===0?'Không giới hạn':`${setupMinutes} phút`}</b></span><span>ĐỐI THỦ <b>{selectedBot.name} · {selectedBot.elo} Elo</b></span></div><button className="primary setup-start-button" onClick={startConfiguredGame}>Vào bàn cờ <span>→</span></button></section>
         {savedGameAvailable&&<button className="resume-saved-game" onClick={resumeSavedGame}>↗ Tiếp tục ván cờ đã lưu gần nhất</button>}
         <button className="back-link" onClick={()=>setScreen('home')}>← Quay lại trang chủ</button>
       </section>}
@@ -644,7 +736,7 @@ export default function App(){
 
       {screen==='game'&&<>
         {showFen&&<div className="fen-panel"><input value={fenInput} onChange={e=>setFenInput(e.target.value)} placeholder="Dán chuỗi FEN vào đây…"/><button className="primary" onClick={importFen}>Tải FEN</button></div>}
-        <div className="game-top-strip"><button className="back-link" onClick={()=>setScreen('setup')}>← Đổi thời gian / Elo</button><div className="game-top-badges"><span>{externalGame?'CHESS.COM GAME':'STOCKFISH BOT'}</span><b>{externalGame?'IMPORTED PGN':`${targetElo} ELO`}</b><span>{externalGame?importedGameLabel:(minutes===0?'Không giới hạn':`${minutes} phút`)}</span></div></div>
+        <div className="game-top-strip"><button className="back-link" onClick={()=>setScreen('setup')}>← Đổi thời gian / Elo</button><div className="game-top-badges"><span>{externalGame?'CHESS.COM GAME':activeBot.name}</span><b>{externalGame?'IMPORTED PGN':targetElo+' ELO'}</b><span>{externalGame?importedGameLabel:(minutes===0?'Không giới hạn':`${minutes} phút`)}</span></div></div>
         {history.length>0&&<section className="review-move-header">
           <div className="review-move-heading">
             <div><small>MOVE-BY-MOVE STOCKFISH REVIEW</small><b>{review?'Đang xem lại ván đấu':'Ván đấu · '+history.length+' nửa nước đi'}</b></div>
@@ -667,15 +759,20 @@ export default function App(){
             {selectedBestLine&&<div className="review-best-line"><small>BIẾN TỐT NHẤT</small><span>{selectedBestLine}</span></div>}
           </div>}
         </section>}
-        <div className="workspace game-workspace"><section className="play-area"><div className="game-meta"><div className="player-card"><div className="avatar bot">♞</div><div><b>Stockfish Bot</b><small>{targetElo} Elo · {levels[level-1]}</small></div><span className="rating">AI</span></div><div className="game-state"><span className="state-dot"/>{status}</div></div>
+        <div className="workspace game-workspace"><section className="play-area"><div className="game-meta"><div className="player-card"><div className="avatar bot">♞</div><div><b>{activeBot.name}</b><small>{activeBot.title} · {targetElo} Elo · ~{(activeBotThinkMs/1000).toFixed(1)} giây/nước</small></div><span className="rating">AI</span></div><div className="game-state"><span className="state-dot"/>{status}</div></div>
           {botError&&<div className="bot-error-panel"><b>Stockfish chưa thực hiện được nước đi</b><span>{botError}</span><button onClick={()=>{setBotError('');setThinking(false);setMessage('Đang thử lại Stockfish…');}}>↻ Thử lại Bot</button></div>}
           <div className="board-wrap"><div className="clock-row"><div className={`clock ${game.turn()==='b'&&!review?'running':''}`}><span>♚ ĐEN</span><b>{minutes?clock(remaining.black):'∞'}</b></div><span className="board-coord">BÁCH'S CHESS</span></div><div className="board"><Chessboard options={{position:shownFen,boardOrientation,onPieceDrop,allowDragging:!review&&active&&!thinking&&!gameOver,animationDurationInMs:180,showNotation,squareStyles:boardSquareStyles,arrows:bestMoveArrow,boardStyle:{borderRadius:'7px',boxShadow:'0 14px 40px rgba(0,0,0,.18)'},darkSquareStyle:{backgroundColor:boardTheme==='classic'?'#77966d':boardTheme==='blue'?'#5f7f9b':boardTheme==='walnut'?'#9a6848':boardTheme==='mono'?'#777':'#6d8f83'},lightSquareStyle:{backgroundColor:boardTheme==='classic'?'#ebecd0':boardTheme==='blue'?'#e6edf2':boardTheme==='walnut'?'#ead8bd':boardTheme==='mono'?'#e8e8e8':'#dcebe4'}}}/></div><div className="clock-row bottom"><div className={`clock ${game.turn()==='w'&&!review?'running':''}`}><span>♔ TRẮNG · BẠN</span><b>{minutes?clock(remaining.white):'∞'}</b></div><span className="board-coord">{game.isCheck()?'CHECK':'YOUR MOVE'}</span></div></div>
           <div className="board-actions"><button className="secondary" onClick={()=>setFlipped(v=>!v)}>⇅ Xoay bàn cờ</button><button className="secondary" onClick={()=>void toggleFullscreen()}>⛶ Toàn màn hình</button><button className="secondary" onClick={()=>setShowNotation(v=>!v)}>{showNotation?'Ẩn tọa độ':'Hiện tọa độ'}</button><button className="secondary" onClick={askHint} disabled={!active||thinking||gameOver}>✦ Hint</button><button className="secondary" onClick={downloadPgn}>⇩ Export PGN</button><button className="secondary" onClick={()=>{setActive(false);setGameFinished(true);setMessage('Bạn đã xin thua.');playSound('end');}}>⚑ Resign</button><button className="secondary" onClick={()=>setMessage('Đề nghị hòa đã được ghi nhận (chế độ Bot đơn máy không có đối thủ để chấp thuận).')}>＝ Draw</button></div>
-          {hint&&<div className="hint-box"><b>Gợi ý từ Stockfish</b><span>{hint}</span><small>Nước đi tốt nhất do engine đề xuất ở thế cờ hiện tại.</small></div>}{variations.length>0&&<div className="variation-panel"><div className="variation-title">Các phương án Stockfish · MultiPV {variations.length}</div>{variations.map(v=><div className="variation-row" key={v.multipv}><b>#{v.multipv}</b><strong>{v.pv.split(' ').slice(0,7).join(' ')||'—'}</strong><span>{v.mate!==null?`M${v.mate}`:`${((v.cp||0)/100).toFixed(2)}`}</span></div>)}</div>}
+          {hint&&hintReport&&hintFen&&<div className="hint-box chesscom-hint-box">
+            <div className="hint-box-heading"><div><small>CHESS COACH · STOCKFISH</small><b>Gợi ý nước đi tốt nhất</b></div><span>{hintReport.mate!==null?'M'+hintReport.mate:((hintReport.cp||0)>=0?'+':'')+((hintReport.cp||0)/100).toFixed(2)}</span></div>
+            <div className="hint-best-move"><div><small>BEST MOVE</small><strong>{uciLineToSan(hintFen,hint,1)||hint}</strong><span>{explainSuggestedMove(hintFen,hint)}</span></div><button onClick={playSuggestedMove} disabled={!active||review||gameOver||hintFen!==game.fen()}>Đi nước này ↗</button></div>
+            <div className="hint-engine-meta">Depth {hintReport.depth} · {hintReport.nodes.toLocaleString('vi-VN')} nodes · MultiPV {hintReport.variations.length}</div>
+            {hintReport.variations.slice(0,3).map(v=><div className="hint-variation" key={v.multipv}><b>#{v.multipv}</b><span>{uciLineToSan(hintFen,v.pv,8)||'—'}</span><em>{v.mate!==null?'M'+v.mate:((v.cp||0)>=0?'+':'')+((v.cp||0)/100).toFixed(2)}</em></div>)}
+          </div>}
           <div className="status-line">{message}</div>
         </section>
         <aside className="right-panel"><div className="panel-head"><div><div className="eyebrow">MATCH CONTROL</div><h2>Trận đấu hiện tại</h2></div><span className="panel-number">01</span></div>
-          <div className="opponent-summary"><div className="opponent-avatar">{externalGame?'♟':'♞'}</div><div><b>{externalGame?'Chess.com · PGN đã nhập':'Stockfish'}</b><small>{externalGame?importedGameLabel:'Đối thủ máy · '+targetElo+' Elo'}</small></div><span className="rating">{externalGame?'PGN':'AI'}</span></div>
+          <div className="opponent-summary"><div className="opponent-avatar">{externalGame?'♟':activeBot.icon}</div><div><b>{externalGame?'Chess.com · PGN đã nhập':activeBot.name}</b><small>{externalGame?importedGameLabel:activeBot.title+' · '+targetElo+' Elo · ~'+(activeBotThinkMs/1000).toFixed(1)+' giây/nước'}</small></div><span className="rating">{externalGame?'PGN':activeBot.elo}</span></div>
           <div className="match-info-grid"><div><small>THỜI GIAN</small><b>{minutes===0?'∞':`${minutes} phút`}</b></div><div><small>MÀU QUÂN</small><b>{playerSide==='white'?'Trắng':'Đen'}</b></div></div>
           <button className="secondary full setup-again" onClick={()=>setScreen('setup')}>Thiết lập trận mới</button>
           <div className="position-card"><div className="position-card-head"><b>Đánh giá thế cờ</b><span>HEURISTIC</span></div><div className="position-metrics"><div><small>Vật chất</small><b>{positionMetrics.material>0?'+':''}{positionMetrics.material.toFixed(1)}</b></div><div><small>Kiểm soát trung tâm</small><b>{positionMetrics.center>0?'+':''}{positionMetrics.center}/4</b></div><div><small>Hoạt động quân</small><b>{positionMetrics.activity>0?'+':''}{positionMetrics.activity}</b></div></div><small className="position-note">Ước lượng từ vật chất và ô bị khống chế; không thay thế đánh giá Stockfish.</small></div>
