@@ -335,6 +335,7 @@ export default function App(){
     }catch(e){setMessage(`Phân tích bị gián đoạn: ${e instanceof Error?e.message:String(e)}. Các nước đã phân tích vẫn được giữ lại.`);}
     finally{setAnalyzing(false);}
   };
+  const gameOver=game.isGameOver()||gameFinished;
   useEffect(()=>{
     if(gameOver&&history.length>0&&!reviewAutoStarted&&!analyzing){
       setReviewAutoStarted(true);setActive(false);void analyzeGame();
@@ -353,7 +354,6 @@ export default function App(){
   const positionMetrics=useMemo(()=>getPositionMetrics(shownGame),[shownGame]);
   const selectedAnalysis=reviewIndex>0?analysis[reviewIndex-1]:undefined;
   const explanation=selectedAnalysis?selectedAnalysis.mark==='Missed Win'?'Bạn đã bỏ lỡ cơ hội chuyển hóa lợi thế lớn. Hãy so sánh nước tốt nhất của Stockfish với nước đã đi.':selectedAnalysis.mark==='Blunder'?'Nước đi này làm thay đổi đáng kể đánh giá thế cờ. Xem biến chính để tìm nước phản công mà bạn đã bỏ qua.':selectedAnalysis.mark==='Mistake'?'Nước đi này tạo ra một bất lợi rõ rệt. Hãy kiểm tra phương án tốt nhất và các nước tiếp theo.':selectedAnalysis.mark==='Inaccuracy'?'Nước đi vẫn có thể chơi được, nhưng Stockfish tìm thấy lựa chọn chính xác hơn.':'Nước đi giữ được phần lớn chất lượng của thế cờ theo đánh giá Stockfish.':'';
-  const gameOver=game.isGameOver()||gameFinished;
   useEffect(()=>{
     if(!gameOver||history.length===0)return;
     let result:0|0.5|1|null=null;
