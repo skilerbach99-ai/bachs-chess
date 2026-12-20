@@ -248,7 +248,7 @@ export default function App(){
   const openAccount=(mode:'signin'|'signup')=>{setAccountInitialMode(mode);account.setAccountOpen(true);};
   const ratedGameRef = useRef('');
   const currentMatchIdRef = useRef(createMatchId());
-  const [lastRatingResult, setLastRatingResult] = useState<{old_rating:number;new_rating:number;rating_change:number;games_played:number;result:number}|null>(null);
+  const [lastRatingResult, setLastRatingResult] = useState<{old_rating:number;new_rating:number;rating_change:number;games_played:number;result:number;balance?:number;reward?:number}|null>(null);
   const [screen,setScreen]=useState<AppScreen>(getInitialAppScreen);
   const [accountInitialMode,setAccountInitialMode]=useState<'signin'|'signup'>('signup');
   const [savedGameAvailable,setSavedGameAvailable]=useState(()=>Boolean(localStorage.getItem('bach-chess-last-game-v1')));
@@ -434,7 +434,7 @@ export default function App(){
   const finishText=game.isCheckmate()?'Chiếu hết!':game.isDraw()?'Ván cờ hòa.':game.isCheck()?'Chiếu vua!':game.turn()===(playerSide==='white'?'w':'b')?'Đến lượt bạn':'Đến lượt Bot';
   const clock=useMemo(()=> (n:number)=>`${Math.floor(n/60).toString().padStart(2,'0')}:${Math.floor(n%60).toString().padStart(2,'0')}` ,[]);
 
-  useEffect(()=>{if(!active||minutes===0||game.isGameOver()||review)return;const id=window.setInterval(()=>{setRemaining(r=>{const side=gameRef.current.turn()==='w'?'white':'black';const next={...r,[side]:Math.max(0,r[side]-1)};if(next[side]===0){setActive(false);setGameFinished(true);setMessage(`${side==='white'?'Trắng':'Đen'} hết giờ.`);}return next;});},1000);return()=>window.clearInterval(id);},[active,minutes,game,review]);
+  useEffect(()=>{if(!active||minutes===0||game.isGameOver()||review||screen!=='game')return;const id=window.setInterval(()=>{setRemaining(r=>{const side=gameRef.current.turn()==='w'?'white':'black';const next={...r,[side]:Math.max(0,r[side]-1)};if(next[side]===0){setActive(false);setGameFinished(true);setMessage(`${side==='white'?'Trắng':'Đen'} hết giờ.`);}return next;});},1000);return()=>window.clearInterval(id);},[active,minutes,game,review,screen]);
 
   const playMove=useCallback((from:Square,to:Square,promotion='q')=>{setBotError('');
     if(!active||gameRef.current.isGameOver()||thinking||review)return false;
@@ -890,7 +890,7 @@ export default function App(){
         onPracticeWithBot={fen=>{currentMatchIdRef.current=createMatchId();const g=new Chess(fen);setExternalGame(false);setImportedGameLabel('');setGame(g);gameRef.current=g;setHistory([]);historyRef.current=[];setGameFinished(false);setShowGameReview(false);setReview(false);setReviewIndex(0);setAnalysis([]);setEvalPoints([]);setActive(true);setPlayerSide(g.turn()==='w'?'white':'black');setMinutes(0);setRemaining({white:0,black:0});setScreen('game');setTab('moves');setMessage('Đã nạp thế cờ tàn cuộc. Bạn đi trước theo lượt trong FEN.');}}
       />}
       {screen==='coach'&&<AIChessCoach onTactics={()=>setScreen('tactics')} onEndgames={()=>setScreen('endgames')} onAnalysis={goToGameAnalysis}/>}
-      {screen==='shop'&&<ShopPage session={account.session} profile={account.profile} busy={account.walletBusy} onPurchase={account.purchaseItem} onSignIn={()=>openAccount('signin')} onSignUp={()=>openAccount('signup')}/>}
+      {screen==='shop'&&<ShopPage session={account.session} profile={account.profile} busy={account.walletBusy} canReturnToGame={active&&!gameOver&&history.length>0} onReturnToGame={()=>setScreen('game')} onPurchase={account.purchaseItem} onSignIn={()=>openAccount('signin')} onSignUp={()=>openAccount('signup')}/>}
       {screen==='assistant'&&<PhanhXinh key={account.session?.user.id||'guest'} session={account.session} onSignIn={()=>openAccount('signin')} onSignUp={()=>openAccount('signup')}/> }
       {screen==='chesscom'&&<ChessComArchive onImportGame={importChessComGame}/>}
 
