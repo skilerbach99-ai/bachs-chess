@@ -27,13 +27,13 @@ export type RatedGameResult = {
   accuracy?: number | null;
 };
 
-const URL = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
 const SESSION_KEY = 'bachs-chess-auth-session-v1';
 const GUEST_RATING_KEY = 'bachs-chess-guest-rating-v1';
 const GUEST_GAMES_KEY = 'bachs-chess-guest-games-v1';
 
-export const accountConfigured = Boolean(URL && KEY);
+export const accountConfigured = Boolean(SUPABASE_URL && KEY);
 export const getStoredSession = (): ChessSession | null => {
   try { const raw = localStorage.getItem(SESSION_KEY); return raw ? JSON.parse(raw) as ChessSession : null; }
   catch { return null; }
@@ -46,7 +46,7 @@ const headers = (token?: string) => ({ apikey: KEY, Authorization: `Bearer ${tok
 
 async function request(path: string, init: RequestInit = {}, token?: string) {
   if (!accountConfigured) throw new Error('Tài khoản trực tuyến chưa được cấu hình. Cần kết nối Supabase trước khi đăng ký.');
-  const response = await fetch(`${URL}${path}`, { ...init, headers: headers(token) });
+  const response = await fetch(`${SUPABASE_URL}${path}`, { ...init, headers: headers(token) });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.msg || body.message || body.error_description || body.error || `Yêu cầu thất bại (${response.status})`);
   return body;
