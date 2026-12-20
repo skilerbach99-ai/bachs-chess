@@ -62,7 +62,7 @@ export function PhanhXinh({ session, onSignIn, onSignUp }: Props) {
   async function sendMessage(rawText: string) {
     const content = rawText.trim();
     if (!content || busy) return;
-    if (!session) { setError('Bạn cần đăng nhập để trò chuyện với Phanh Xinh.'); return; }
+    if (!session) { setError('Bạn cần đăng nhập để trò chuyện với Chess God.'); return; }
     if (content.length > 2400) { setError('Mỗi câu hỏi tối đa 2.400 ký tự nhé.'); return; }
     if (!SUPABASE_URL || !SUPABASE_KEY) { setError('Kết nối máy chủ của trợ lý chưa được cấu hình.'); return; }
 
@@ -90,11 +90,11 @@ export function PhanhXinh({ session, onSignIn, onSignUp }: Props) {
         throw new Error(typeof payload.error === 'string' ? payload.error : `Trợ lý chưa phản hồi (mã ${response.status}).`);
       }
       const answer = typeof payload.answer === 'string' ? payload.answer.trim() : '';
-      if (!answer) throw new Error('Phanh Xinh chưa tạo được câu trả lời. Bạn thử gửi lại nhé.');
+      if (!answer) throw new Error('Chess God chưa tạo được câu trả lời. Bạn thử gửi lại nhé.');
       const assistantMessage: ChatMessage = { id: makeId(), role: 'assistant', content: answer, createdAt: Date.now() };
       setMessages(current => [...current, assistantMessage].slice(-20));
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : 'Không thể kết nối đến Phanh Xinh.';
+      const message = caught instanceof Error ? caught.message : 'Không thể kết nối đến Chess God.';
       setError(message);
     } finally {
       setBusy(false);
@@ -130,7 +130,7 @@ export function PhanhXinh({ session, onSignIn, onSignUp }: Props) {
         <div className="phanh-avatar" aria-hidden="true"><span>✿</span><i/></div>
         <div>
           <div className="phanh-kicker">BÁCH'S CHESS · AI ASSISTANT</div>
-          <h2>Phanh Xinh</h2>
+          <h2>Chess God</h2>
           <p>Người bạn đồng hành thông minh, luôn sẵn sàng lắng nghe và giải đáp.</p>
         </div>
       </div>
@@ -139,7 +139,7 @@ export function PhanhXinh({ session, onSignIn, onSignUp }: Props) {
 
     {!session ? <div className="phanh-login-gate">
       <div className="phanh-gate-icon">✦</div>
-      <h3>Chào bạn, mình là Phanh Xinh!</h3>
+      <h3>Chào bạn, mình là Chess God!</h3>
       <p>Đăng nhập hoặc tạo tài khoản Bách's Chess để bắt đầu trò chuyện. Việc yêu cầu đăng nhập giúp hạn chế spam và bảo vệ hạn mức sử dụng AI.</p>
       <div className="phanh-gate-actions"><button className="secondary" onClick={onSignIn}>Đăng nhập</button><button className="primary" onClick={onSignUp}>Tạo tài khoản miễn phí</button></div>
     </div> : <>
@@ -151,26 +151,26 @@ export function PhanhXinh({ session, onSignIn, onSignUp }: Props) {
         {!messages.length ? <div className="phanh-welcome">
           <div className="phanh-welcome-mark">✿</div>
           <h3>Rất vui được gặp bạn!</h3>
-          <p>Mình là Phanh Xinh. Bạn có thể hỏi về cờ vua, học tập, công việc, công nghệ, viết lách hoặc bất cứ điều gì bạn đang tò mò.</p>
+          <p>Mình là Chess God. Bạn có thể hỏi về cờ vua, học tập, công việc, công nghệ, viết lách hoặc bất cứ điều gì bạn đang tò mò.</p>
           <div className="phanh-suggestions">{SUGGESTIONS.map(item => <button key={item} type="button" onClick={() => void sendMessage(item)} disabled={busy}>{item}<span>↗</span></button>)}</div>
         </div> : <div className="phanh-message-list">
           {messages.map(message => <article className={`phanh-message ${message.role}`} key={message.id}>
             {message.role === 'assistant' && <div className="phanh-message-avatar">✿</div>}
             <div className="phanh-message-content">
-              <div className="phanh-message-label">{message.role === 'assistant' ? 'PHANH XINH' : 'BẠN'}</div>
+              <div className="phanh-message-label">{message.role === 'assistant' ? 'CHESS GOD' : 'BẠN'}</div>
               <p>{message.content}</p>
             </div>
           </article>)}
-          {busy && <article className="phanh-message assistant"><div className="phanh-message-avatar">✿</div><div className="phanh-message-content"><div className="phanh-message-label">PHANH XINH</div><div className="phanh-typing"><i/><i/><i/><span>Đang suy nghĩ…</span></div></div></article>}
+          {busy && <article className="phanh-message assistant"><div className="phanh-message-avatar">✿</div><div className="phanh-message-content"><div className="phanh-message-label">CHESS GOD</div><div className="phanh-typing"><i/><i/><i/><span>Đang suy nghĩ…</span></div></div></article>}
           <div ref={endRef}/>
         </div>}
       </div>
       {error && <div className="phanh-error" role="alert">{error}</div>}
       <form className="phanh-composer" onSubmit={submit}>
-        <textarea ref={textareaRef} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={handleKeyDown} placeholder="Nhắn tin cho Phanh Xinh… (Enter để gửi, Shift + Enter để xuống dòng)" rows={2} maxLength={2400} disabled={busy}/>
+        <textarea ref={textareaRef} value={draft} onChange={event => setDraft(event.target.value)} onKeyDown={handleKeyDown} placeholder="Nhắn tin cho Chess God… (Enter để gửi, Shift + Enter để xuống dòng)" rows={2} maxLength={2400} disabled={busy}/>
         <div className="phanh-composer-bottom"><span>{draft.length}/2.400 · Nội dung câu hỏi được gửi đến dịch vụ AI để tạo câu trả lời.</span><button className="primary" type="submit" disabled={busy || !draft.trim()}>{busy ? 'Đang gửi…' : 'Gửi câu hỏi ↗'}</button></div>
       </form>
     </>}
-    <div className="phanh-footnote">Phanh Xinh có thể mắc lỗi; hãy kiểm tra lại thông tin quan trọng. Lịch sử trò chuyện được lưu trên trình duyệt này.</div>
+    <div className="phanh-footnote">Chess God có thể mắc lỗi; hãy kiểm tra lại thông tin quan trọng. Lịch sử trò chuyện được lưu trên trình duyệt này.</div>
   </section>;
 }
