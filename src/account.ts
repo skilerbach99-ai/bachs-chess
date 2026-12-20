@@ -13,6 +13,11 @@ export type ChessProfile = {
   wins: number;
   draws: number;
   losses: number;
+  created_at?: string;
+  updated_at?: string;
+  is_banned?: boolean;
+  ban_reason?: string | null;
+  banned_at?: string | null;
 };
 
 export type RatedGameResult = {
@@ -109,6 +114,57 @@ export async function fetchChessProfile(session: ChessSession): Promise<ChessPro
   return rows[0] as ChessProfile;
 }
 
+
+export type AdminUser = {
+  user_id:string;
+  email:string|null;
+  display_name:string;
+  rating:number;
+  games_played:number;
+  wins:number;
+  draws:number;
+  losses:number;
+  created_at:string|null;
+  last_sign_in_at:string|null;
+  email_confirmed_at:string|null;
+  is_banned:boolean;
+  ban_reason:string|null;
+  banned_at:string|null;
+};
+export type AdminAuditEntry = {
+  id:number;
+  admin_email:string|null;
+  target_email:string|null;
+  action:'elo_adjustment'|'ban'|'unban';
+  elo_delta:number|null;
+  old_rating:number|null;
+  new_rating:number|null;
+  reason:string;
+  created_at:string;
+};
+async function adminRpc<T>(session:ChessSession,name:string,body:Record<string,unknown>={}):Promise<T>{
+  return await request('/rest/v1/rpc/'+name,{method:'POST',body:JSON.stringify(body)},session.access_token) as T;
+}
+export async function checkChessAdmin(session:ChessSession):Promise<boolean>{
+  const value=await adminRpc<boolean>('admin_is_current_user');
+  return value===true;
+}
+export async function fetchAdminUsers(session:ChessSession):Promise<AdminUser[]>{
+  return await adminRpc<AdminUser[]>('admin_list_users');
+}
+export async function fetchAdminAudit(session:ChessSession,limit=50):Promise<AdminAuditEntry[]>{
+  return await adminRpc<AdminAuditEntry[]>('admin_list_audit',{p_limit:limit});
+}
+export async function adminAdjustElo(session:ChessSession,userId:string,delta:number,reason:string){
+  return await adminRpc<{user_id:string;old_rating:number;new_rating:number;rating_change:number;reason:string}>(
+    'admin_adjust_user_elo',{p_target_user_id:userId,p_delta:delta,p_reason:reason}
+  );
+}
+export async function adminSetBan(session:ChessSession,userId:string,banned:boolean,reason:string){
+  return await adminRpc<{user_id:string;was_banned:boolean;is_banned:boolean;reason:string}>(
+    'admin_set_user_ban',{p_target_user_id:userId,p_banned:banned,p_reason:reason}
+  );
+}
 export async function submitRatedGame(session: ChessSession, game: RatedGameResult) {
   const result = await request('/rest/v1/rpc/record_chess_match', {
     method: 'POST',
