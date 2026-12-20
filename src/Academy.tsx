@@ -105,18 +105,109 @@ export function AcademyPage(){
   </div>
  </section>;
 }
+type OpeningPly = { san:string; uci:string; color:'w'|'b'; fen:string };
+function buildOpeningLine(pgnLine:string){
+ const position=new Chess();const moves:OpeningPly[]=[];let error='';
+ const tokens=pgnLine.replace(/\d+\.(?:\.\.)?/g,' ').replace(/1-0|0-1|1\/2-1\/2|\*/g,' ').trim().split(/\s+/).filter(Boolean);
+ for(const token of tokens){
+  try{const move=position.move(token);if(!move){error='Không thể xác thực toàn bộ chuỗi nước đi: '+token;break;}moves.push({san:move.san,uci:move.from+move.to+(move.promotion||''),color:move.color,fen:position.fen()});}
+  catch{error='Chuỗi biến thể có nước không hợp lệ: '+token;break;}
+ }
+ return {moves,error};
+}
+function applyOpeningReplies(fen:string,cursor:number,line:OpeningPly[],userColor:'w'|'b'){
+ const position=new Chess(fen),played:string[]=[];let next=cursor;
+ while(next<line.length&&line[next].color!==userColor){const move=position.move(line[next].san);if(!move)break;played.push(move.san);next++;}
+ return {fen:position.fen(),cursor:next,played};
+}
 export function OpeningExplorer({onAnalyze}:{onAnalyze?:(fen:string)=>void}){
- const [group,setGroup]=useState(0);const [selected,setSelected]=useState(openingGroups[0].items[0]);const [fen,setFen]=useState(new Chess().fen());const [moves,setMoves]=useState<string[]>([]);
- const load=(item:any)=>{setSelected(item);const g=new Chess();const sans=item.moves.replace(/^\d+\./,'').split(/\s+/);const clean:string[]=item.moves.replace(/\d+\./g,'').trim().split(/\s+/);const played:string[]=[];try{clean.forEach(m=>{const mv=g.move(m);if(mv)played.push(mv.san)});}catch{}setFen(g.fen());setMoves(played);};
- const playNext=(san:string)=>{const g=new Chess(fen);try{g.move(san);setFen(g.fen());setMoves(v=>[...v,san]);}catch{}};
- const drop=({sourceSquare,targetSquare}:any)=>{if(!targetSquare)return false;const g=new Chess(fen);try{const m=g.move({from:sourceSquare as Square,to:targetSquare as Square,promotion:'q'});if(!m)return false;setFen(g.fen());setMoves(v=>[...v,m.san]);return true;}catch{return false;}};
- const options=group===0?['1.e4 e5 2.Nf3 Nc6 3.Bc4','1.e4 e5 2.Nf3 Nc6 3.Bb5']:group===1?['1.e4 c5','1.e4 e6 2.d4 d5']:['1.d4 d5 2.c4 e6','1.d4 Nf6 2.c4 g6'];
- return <section className="opening-page"><div className="opening-hero"><div className="eyebrow">BÁCH'S CHESS · OPENING EXPLORER</div><h2>Khám phá thế giới khai cuộc.</h2><p>Học ý tưởng, thử các nước đi và mở phân tích Stockfish từ thế cờ hiện tại.</p></div>
-  <div className="opening-tabs">{openingGroups.map((g,i)=><button className={group===i?'active':''} onClick={()=>{setGroup(i);load(g.items[0])}} key={g.group}>{g.group}</button>)}</div>
-  <div className="opening-layout"><aside className="opening-list">{openingGroups[group].items.map(item=><button key={item.name} className={selected.name===item.name?'active':''} onClick={()=>load(item)}><b>{item.name}</b><small>ECO {item.eco}</small></button>)}</aside>
-   <div className="opening-detail"><div className="opening-detail-head"><div><span>ECO {selected.eco}</span><h3>{selected.name}</h3></div><button onClick={()=>{setFen(new Chess().fen());setMoves([])}}>Đặt lại bàn cờ</button></div><div className="opening-board-layout"><div className="opening-board"><Chessboard options={{position:fen,boardOrientation:'white',showNotation:true,allowDragging:true,onPieceDrop:drop}}/><div className="opening-moves">{moves.length?moves.map((m,i)=><span key={i}>{i+1}. {m}</span>):<span>Chọn khai cuộc để xem chuỗi nước đi.</span>}</div></div><div className="opening-info"><h4>Ý tưởng chiến lược</h4><p>{selected.idea}</p><h4>Ưu điểm</h4><p>{selected.pros}</p><h4>Nhược điểm</h4><p>{selected.cons}</p><h4>Biến chính tham khảo</h4><p className="opening-pgn">{selected.moves}</p><small>Biến minh họa nền tảng; không phải khuyến nghị engine hoặc thống kê kết quả thi đấu.</small><button onClick={()=>onAnalyze?.(fen)}>⌁ Phân tích thế cờ bằng Stockfish</button></div></div>
-    <div className="opening-next"><b>Thử các nhánh khai cuộc</b>{options.map(o=><button key={o} onClick={()=>{const g=new Chess();const clean=o.replace(/\d+\./g,'').trim().split(/\s+/);const played:string[]=[];try{clean.forEach(m=>{const mv=g.move(m);if(mv)played.push(mv.san)})}catch{}setFen(g.fen());setMoves(played)}}>{o}</button>)}</div>
+ const [group,setGroup]=useState(0),[selected,setSelected]=useState<any>(openingGroups[0].items[0]);
+ const [started,setStarted]=useState(false),[fen,setFen]=useState(new Chess().fen()),[moves,setMoves]=useState<string[]>([]);
+ const [cursor,setCursor]=useState(0),[userColor,setUserColor]=useState<'w'|'b'>('w');
+ const [status,setStatus]=useState('Chọn một khai cuộc để tìm hiểu trước khi bắt đầu thực hành.');
+ const [showHint,setShowHint]=useState(false),[orientation,setOrientation]=useState<'white'|'black'>('white'),[freePlay,setFreePlay]=useState(false);
+ const lineData=useMemo(()=>buildOpeningLine(selected.moves),[selected]),line=lineData.moves,nextMove=line[cursor];
+ const targetSan=nextMove?.san||'',targetSide=nextMove?.color==='w'?'Trắng':'Đen';
+ const shownMoves=moves.map((m,i)=>({number:Math.floor(i/2)+1,side:i%2===0?'w':'b',san:m}));
+ const pct=line.length?Math.min(100,Math.round(cursor/line.length*100)):0;
+ const pickGroup=(index:number)=>{
+  const first=openingGroups[index].items[0];setGroup(index);setSelected(first);setStarted(false);setFen(new Chess().fen());setMoves([]);setCursor(0);
+  setStatus('Đã chọn nhóm. Hãy chọn một khai cuộc để đọc giới thiệu và mục tiêu.');setShowHint(false);setFreePlay(false);
+ };
+ const pickOpening=(item:any)=>{
+  setSelected(item);setStarted(false);setFen(new Chess().fen());setMoves([]);setCursor(0);
+  setStatus('Đã chọn '+item.name+'. Đọc ý tưởng và tác dụng, sau đó bấm Bắt đầu bài học.');setShowHint(false);setFreePlay(false);
+ };
+ const resetLesson=()=>{
+  const auto=applyOpeningReplies(new Chess().fen(),0,line,userColor);
+  setFen(auto.fen);setCursor(auto.cursor);setMoves(auto.played);
+  setStatus(auto.played.length?'Đối thủ đã đi '+auto.played.join(' ')+' theo biến mẫu. Đến lượt bạn.':'Bắt đầu từ vị trí ban đầu. Hãy thực hiện nước đi được hướng dẫn.');
+  setShowHint(false);setFreePlay(false);
+ };
+ const startLesson=()=>{
+  if(lineData.error||!line.length){setStatus(lineData.error||'Khai cuộc này chưa có biến thể mẫu hợp lệ.');return;}
+  const side:'w'|'b'=group===0?'w':'b';
+  setUserColor(side);setOrientation(side==='w'?'white':'black');setStarted(true);setFreePlay(false);setShowHint(false);
+  const auto=applyOpeningReplies(new Chess().fen(),0,line,side);
+  setFen(auto.fen);setCursor(auto.cursor);setMoves(auto.played);
+  setStatus(auto.played.length?'Đối thủ đã đi '+auto.played.join(' ')+'. Hãy đi nước tiếp theo của bạn.':'Bạn đi trước. Hãy bắt đầu bằng nước đầu tiên của biến thể.');
+ };
+ const drop=({sourceSquare,targetSquare}:any)=>{
+  if(!targetSquare)return false;
+  try{
+   const position=new Chess(fen),move=position.move({from:sourceSquare as Square,to:targetSquare as Square,promotion:'q'});
+   if(!move)return false;
+   const uci=move.from+move.to+(move.promotion||'');
+   if(!freePlay&&nextMove&&move.color===userColor&&uci!==nextMove.uci){setStatus('Nước đi hợp lệ nhưng chưa đúng bài học. Hãy thử '+targetSan+' hoặc bật chế độ Tự do để khám phá.');return false;}
+   if(!freePlay&&nextMove&&move.color!==userColor){setStatus('Đây là lượt của '+(userColor==='w'?'Trắng':'Đen')+'.');return false;}
+   let nextCursor=cursor;const played=[...moves,move.san];
+   if(!freePlay&&nextMove&&uci===nextMove.uci)nextCursor++;
+   const auto=freePlay||nextCursor>=line.length?{fen:position.fen(),cursor:nextCursor,played:[]}:applyOpeningReplies(position.fen(),nextCursor,line,userColor);
+   setFen(auto.fen);setCursor(auto.cursor);setMoves([...played,...auto.played]);setShowHint(false);
+   if(!freePlay&&auto.cursor>=line.length)setStatus('Hoàn thành biến thể! Bạn đã đi hết chuỗi khai cuộc mẫu. Hãy chọn Tự do để tiếp tục khám phá.');
+   else setStatus(auto.played.length?'Chính xác! Đối thủ đáp lại '+auto.played.join(' ')+'. Đến lượt bạn.':'Chính xác! Nước đi đã được ghi nhận.');
+   return true;
+  }catch{return false;}
+ };
+ const toggleFreePlay=()=>{setFreePlay(v=>!v);setShowHint(false);setStatus(freePlay?'Đã quay lại chế độ theo bài.':'Đã bật chế độ tự do: bạn có thể thử mọi nước hợp lệ trong thế cờ hiện tại.');};
+ return <section className="opening-page">
+  {!started?<><div className="opening-hero opening-course-hero"><div className="eyebrow">BÁCH'S CHESS · OPENING ACADEMY</div><h2>Học khai cuộc từ những nước đi đầu tiên.</h2><p>Đừng học thuộc lòng nước đi. Hãy hiểu vì sao phải chiếm trung tâm, phát triển quân, bảo vệ Vua và xây dựng kế hoạch trước khi bước vào trung cuộc.</p><div className="opening-purpose-chips"><span>01 · KIỂM SOÁT TRUNG TÂM</span><span>02 · PHÁT TRIỂN QUÂN</span><span>03 · AN TOÀN VUA</span></div></div>
+   <div className="opening-why-grid">
+    <article><span>♟</span><b>Khai cuộc là gì?</b><p>Giai đoạn đầu ván cờ, khi hai bên đưa quân ra vị trí hoạt động, tranh chấp trung tâm và chuẩn bị kế hoạch trung cuộc.</p></article>
+    <article><span>⌖</span><b>Khai cuộc có tác dụng gì?</b><p>Giúp quân phát triển hài hòa, kiểm soát ô quan trọng, bảo vệ Vua và tránh mất nhịp hoặc mắc sai lầm sớm.</p></article>
+    <article><span>♜</span><b>Học thế nào cho đúng?</b><p>Hiểu ý tưởng và kế hoạch trước, sau đó luyện các nước mẫu. Không chỉ ghi nhớ tên biến thể hay chuỗi SAN.</p></article>
    </div>
-  </div>
+   <div className="opening-course-toolbar"><div><small>CHƯƠNG TRÌNH KHAI CUỘC</small><h3>Chọn nhóm và bài học</h3></div><span>{openingGroups.reduce((n,g)=>n+g.items.length,0)} khai cuộc</span></div>
+   <div className="opening-tabs">{openingGroups.map((g,i)=><button className={group===i?'active':''} onClick={()=>pickGroup(i)} key={g.group}>{g.group}</button>)}</div>
+   <div className="opening-course-grid">
+    <aside className="opening-list"><div className="opening-list-title">DANH SÁCH KHAI CUỘC</div>{openingGroups[group].items.map(item=><button key={item.name} className={selected.name===item.name?'active':''} onClick={()=>pickOpening(item)}><b>{item.name}</b><small>ECO {item.eco}</small></button>)}</aside>
+    <article className="opening-course-detail">
+     <div className="opening-detail-head"><div><span>ECO {selected.eco}</span><h3>{selected.name}</h3></div><span className="opening-level-pill">{group===0?'BẠN CẦM TRẮNG':'BẠN CẦM ĐEN'}</span></div>
+     <div className="opening-course-explain"><div><small>Ý TƯỞNG CỐT LÕI</small><p>{selected.idea}</p></div><div><small>TÁC DỤNG KHI ÁP DỤNG</small><p>{selected.pros}</p></div><div><small>ĐIỂM CẦN CẨN TRỌNG</small><p>{selected.cons}</p></div></div>
+     <div className="opening-course-line"><small>BIẾN THỂ MẪU</small><b>{selected.moves}</b><span>{line.length} nửa nước đi đã kiểm tra luật. {lineData.error?'Có lỗi trong biến thể: '+lineData.error:'Chuỗi nước đi hợp lệ theo chess.js.'}</span></div>
+     <div className="opening-lesson-purpose"><b>Bạn sẽ học được gì?</b><p>Sau bài này, bạn có thể giải thích mục đích của các nước đi, nhận diện kế hoạch cơ bản và biết bên nào cần phát triển quân hoặc phản công.</p></div>
+     <button className="opening-start-button" disabled={!!lineData.error||!line.length} onClick={startLesson}>Bắt đầu bài học trên bàn cờ <span>→</span></button>
+    </article>
+   </div>
+  </>:<>
+   <div className="opening-practice-top"><button onClick={()=>setStarted(false)}>← Chọn bài học khác</button><div><small>OPENING ACADEMY · ĐANG THỰC HÀNH</small><h2>{selected.name}</h2></div><span className="opening-level-pill">{userColor==='w'?'BẠN CẦM TRẮNG':'BẠN CẦM ĐEN'}</span></div>
+   <div className="opening-practice-layout">
+    <div className="opening-large-board-card">
+     <div className="opening-large-board-head"><div><small>BÀN CỜ THỰC HÀNH</small><b>{selected.name} · ECO {selected.eco}</b></div><span>{Math.floor(cursor/2)+1}{nextMove?' · Lượt '+targetSide:' · Hoàn thành biến mẫu'}</span></div>
+     <div className="opening-large-board"><Chessboard options={{position:fen,boardOrientation:orientation,showNotation:true,allowDragging:true,onPieceDrop:drop,animationDurationInMs:180,arrows:showHint&&nextMove?[{startSquare:nextMove.uci.slice(0,2),endSquare:nextMove.uci.slice(2,4),color:'rgba(41,155,82,.85)'}]:[],boardStyle:{borderRadius:12,boxShadow:'0 18px 45px #0004'}}}/></div>
+     <div className="opening-board-controls"><button onClick={()=>setOrientation(v=>v==='white'?'black':'white')}>⇅ Xoay bàn cờ</button><button onClick={resetLesson}>↻ Bắt đầu lại từ đầu</button><button onClick={toggleFreePlay}>{freePlay?'Theo bài học':'Chế độ tự do'}</button></div>
+    </div>
+    <aside className="opening-guide-panel">
+     <div className="opening-guide-status"><small>HƯỚNG DẪN TỪNG NƯỚC</small><b>{cursor>=line.length?'Đã hoàn thành bài mẫu':'Bước '+Math.min(line.length,cursor+1)+' / '+line.length}</b><div><i style={{width:pct+'%'}}/></div></div>
+     <article className="opening-guide-current"><small>{freePlay?'FREE PLAY':nextMove?'NƯỚC TIẾP THEO CỦA '+targetSide.toUpperCase():'KẾT THÚC BIẾN MẪU'}</small><h3>{freePlay?'Tự do khám phá':nextMove?nextMove.san:'Hoàn thành!'}</h3><p>{freePlay?'Thử các nước hợp lệ và quan sát sự thay đổi của cấu trúc quân.':nextMove?'Hãy tìm nước '+targetSan+'. Mục tiêu là hiểu ý tưởng của nước đi, không chỉ sao chép ký hiệu.':'Bạn đã đi hết chuỗi nước mẫu. Hãy chuyển sang chế độ tự do để tiếp tục.'}</p>
+      {nextMove&&!freePlay&&<div className="opening-guide-hint"><b>Gợi ý</b><span>{showHint?'Mũi tên xanh chỉ từ ô '+nextMove.uci.slice(0,2)+' đến '+nextMove.uci.slice(2,4)+'. Hãy thử thực hiện nước đi này trên bàn cờ.':'Bạn có thể bật gợi ý để xem nước mẫu cần tìm.'}</span></div>}
+      <div className="opening-guide-actions">{nextMove&&!freePlay&&<button onClick={()=>setShowHint(v=>!v)}>{showHint?'Ẩn gợi ý':'Hiện gợi ý nước đi'}</button>}<button onClick={resetLesson}>Bắt đầu lại</button></div>
+     </article>
+     <article className="opening-guide-panel"><small>VÌ SAO KHAI CUỘC NÀY QUAN TRỌNG?</small><p>{selected.idea}</p><p>{selected.pros}</p></article>
+     <article className="opening-guide-panel"><small>LỊCH SỬ NƯỚC ĐI</small><div className="opening-practice-moves">{shownMoves.map((m,i)=><span key={i}>{m.number}{m.side==='b'?'...':'.'} {m.san}</span>)}</div><div className="opening-live-status">{status}</div></article>
+     <button className="opening-back-library" onClick={()=>setStarted(false)}>← Trở về thư viện khai cuộc</button>
+    </aside>
+   </div>
+  </>}
  </section>;
 }
