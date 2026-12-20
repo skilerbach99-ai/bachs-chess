@@ -184,6 +184,31 @@ function uciLineToSan(fen:string,line:string,maxPlies=12){
 function classify(loss:number):Mark { if(loss<=12)return 'Best'; if(loss<=35)return 'Excellent'; if(loss<=70)return 'Good'; if(loss<=120)return 'Inaccuracy'; if(loss<=250)return 'Mistake'; return 'Blunder'; }
 function markClass(mark?:Mark){return (mark||'').toLowerCase().replace(/\s+/g,'-');}
 function accuracyFromLoss(losses:number[]){ if(!losses.length)return 100; return Math.round(losses.reduce((s,x)=>s+100*Math.exp(-Math.max(0,x)/180),0)/losses.length*10)/10; }
+
+type ReviewSpeechLanguage='vi'|'en';
+type ReviewSpeechVoice='pa'|'sweetie';
+function findReviewSpeechVoice(voices:SpeechSynthesisVoice[],language:ReviewSpeechLanguage){
+  const matching=voices.filter(v=>v.lang.toLowerCase().startsWith(language==='vi'?'vi':'en'));
+  const femaleName=language==='vi'?/female|linh|mai|huong|hương|ngoc|ngọc|thao|thảo|my|mỹ/i:/female|samantha|ava|jenny|aria|zira|karen|moira|tessa|susan|allison|victoria|serena/i;
+  return matching.find(v=>femaleName.test(v.name))||matching[0]||null;
+}
+function makeGameReviewNarration(language:ReviewSpeechLanguage,rows:Ply[],playerSide:Side,whiteAccuracy:number,blackAccuracy:number,outcome:string,opponent:string){
+  const playerRows=rows.map((row,index)=>({...row,index})).filter(row=>row.mover===playerSide);
+  const counts=(side:Side,mark:Mark)=>rows.filter(row=>row.mover===side&&row.mark===mark).length;
+  const playerMistakes=playerRows.filter(row=>['Blunder','Mistake','Inaccuracy','Missed Win'].includes(row.mark||'')).sort((a,b)=>(b.loss||0)-(a.loss||0)).slice(0,2);
+  const severe=counts(playerSide,'Blunder')+counts(playerSide,'Mistake');
+  const inaccuracies=counts(playerSide,'Inaccuracy');
+  const missed=counts(playerSide,'Missed Win');
+  const ownAccuracy=playerSide==='white'?whiteAccuracy:blackAccuracy;
+  const markVi=(mark?:Mark)=>mark==='Blunder'?'sai lầm nghiêm trọng':mark==='Mistake'?'sai lầm':mark==='Inaccuracy'?'nước chưa chính xác':mark==='Missed Win'?'bỏ lỡ cơ hội thắng':mark==='Excellent'?'xuất sắc':mark==='Best'?'tốt nhất':'tốt';
+  const moveNo=(index:number)=>Math.floor(index/2)+1;
+  if(language==='en'){
+    const details=playerMistakes.map(row=>'Move '+moveNo(row.index)+', you played '+row.san+', while Stockfish preferred '+(row.best||'another continuation')+'. This was marked '+(row.mark||'inaccuracy')+'.').join(' ');
+    return 'Game review by Sweetie Fox. The game result: '+outcome+'. You played against '+opponent+'. Estimated accuracy: White '+whiteAccuracy.toFixed(1)+' percent, Black '+blackAccuracy.toFixed(1)+' percent. Your estimated accuracy was '+ownAccuracy.toFixed(1)+' percent. Your moves included '+severe+' mistakes or blunders, '+inaccuracies+' inaccuracies, and '+missed+' missed wins. '+(details||'Your moves were mostly sound according to the current Stockfish review.')+' These accuracy figures are calculated by Bach’s Chess and are not Chess.com accuracy ratings.';
+  }
+  const details=playerMistakes.map(row=>'Ở nước thứ '+moveNo(row.index)+', bạn đi '+row.san+', trong khi Stockfish đề xuất '+(row.best||'một phương án khác')+'. Nước này được đánh giá là '+markVi(row.mark)+'.').join(' ');
+  return 'Cô Nguyễn Phương Anh xin đọc nhận xét ván đấu. '+outcome+'. Bạn đã đấu với '+opponent+'. Độ chính xác ước tính của Trắng là '+whiteAccuracy.toFixed(1)+' phần trăm, Đen là '+blackAccuracy.toFixed(1)+' phần trăm. Độ chính xác của bạn là '+ownAccuracy.toFixed(1)+' phần trăm. Các nước đi của bạn có '+severe+' sai lầm hoặc sai lầm nghiêm trọng, '+inaccuracies+' nước chưa chính xác và '+missed+' lần bỏ lỡ cơ hội thắng. '+(details||'Nhìn chung, các nước đi của bạn tương đối ổn theo đánh giá Stockfish trong ván này.')+' Lưu ý, đây là chỉ số ước tính theo công thức của Bách’s Chess, không phải chỉ số Accuracy của Chess.com.';
+}
 function getPositionMetrics(position:Chess){
   const values={p:1,n:3,b:3.25,r:5,q:9,k:0};
   let material=0;let whitePawns=0;let blackPawns=0;
@@ -235,6 +260,11 @@ export default function App(){
   const [evalPoints,setEvalPoints]=useState<EvalPoint[]>([]);
   const [analyzing,setAnalyzing]=useState(false);
   const [analysisProgress,setAnalysisProgress]=useState({done:0,total:0});
+  const [reviewVoiceChoice,setReviewVoiceChoice]=useState<ReviewSpeechVoice>(()=>localStorage.getItem('bach-review-voice-v1')==='sweetie'?'sweetie':'pa');
+  const [autoReadReview,setAutoReadReview]=useState(()=>localStorage.getItem('bach-review-auto-read-v1')!=='off');
+  const [reviewSpeechRate,setReviewSpeechRate]=useState(()=>Number(localStorage.getItem('bach-review-speech-rate-v1')||'1'));
+  const [speechVoices,setSpeechVoices]=useState<SpeechSynthesisVoice[]>([]);
+  const [speechStatus,setSpeechStatus]=useState('Đang kiểm tra giọng đọc của trình duyệt…');
   const [hint,setHint]=useState('');
   const [hintReport,setHintReport]=useState<SearchResult|null>(null);
   const [hintFen,setHintFen]=useState('');
@@ -265,6 +295,24 @@ export default function App(){
   const [showNotation,setShowNotation]=useState(true);
   const [variations,setVariations]=useState<Variation[]>([]);
   const [message,setMessage]=useState('Chọn New Game để bắt đầu.');
+  useEffect(()=>{
+    if(!('speechSynthesis' in window)){setSpeechStatus('Trình duyệt này chưa hỗ trợ đọc văn bản.');return;}
+    const syncVoices=()=>{
+      const available=window.speechSynthesis.getVoices();
+      setSpeechVoices(available);
+      const vi=available.some(v=>v.lang.toLowerCase().startsWith('vi'));
+      const en=available.some(v=>v.lang.toLowerCase().startsWith('en'));
+      setSpeechStatus(vi&&en?'Đã tìm thấy giọng tiếng Việt và tiếng Anh.':vi?'Đã có giọng tiếng Việt; giọng tiếng Anh sẽ dùng giọng phù hợp gần nhất.':en?'Đã có giọng tiếng Anh; tiếng Việt phụ thuộc giọng hệ thống trên thiết bị.':'Đang dùng giọng đọc mặc định của trình duyệt nếu có.');
+    };
+    syncVoices();
+    window.speechSynthesis.addEventListener('voiceschanged',syncVoices);
+    return ()=>window.speechSynthesis.removeEventListener('voiceschanged',syncVoices);
+  },[]);
+  useEffect(()=>{
+    localStorage.setItem('bach-review-voice-v1',reviewVoiceChoice);
+    localStorage.setItem('bach-review-auto-read-v1',autoReadReview?'on':'off');
+    localStorage.setItem('bach-review-speech-rate-v1',String(reviewSpeechRate));
+  },[reviewVoiceChoice,autoReadReview,reviewSpeechRate]);
   const {search,ready,stop:stopEngine}=useStockfish();
   const gameRef=useRef(game); gameRef.current=game;
   const historyRef=useRef(history); historyRef.current=history;
@@ -273,6 +321,52 @@ export default function App(){
   const selectedBot=BOT_PROFILES.find(p=>p.id===selectedBotId)||BOT_PROFILES[1];
   const activeBot=BOT_PROFILES.find(p=>p.id===currentBotId)||BOT_PROFILES[1];
   const activeBotThinkMs=botThinkingTime(activeBot,minutes);
+  const speakReviewText=(language:ReviewSpeechLanguage,text:string)=>{
+    if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined'){
+      setSpeechStatus('Trình duyệt hiện tại không hỗ trợ giọng đọc tự động.');return;
+    }
+    if(!text.trim())return;
+    try{
+      window.speechSynthesis.cancel();
+      const utterance=new SpeechSynthesisUtterance(text);
+      const voice=findReviewSpeechVoice(speechVoices,language);
+      if(voice)utterance.voice=voice;
+      utterance.lang=voice?.lang||(language==='vi'?'vi-VN':'en-US');
+      utterance.rate=reviewSpeechRate;
+      utterance.pitch=1.06;
+      utterance.volume=Math.max(.2,Math.min(1,soundVolume/100));
+      utterance.onstart=()=>setSpeechStatus(language==='vi'?'Cô Nguyễn Phương Anh đang đọc…':'Cô Sweetie Fox is speaking…');
+      utterance.onend=()=>setSpeechStatus('Đã đọc xong nhận xét ván đấu.');
+      utterance.onerror=event=>setSpeechStatus('Không thể phát giọng đọc: '+event.error+'. Hãy kiểm tra giọng ngôn ngữ trong cài đặt thiết bị.');
+      window.speechSynthesis.speak(utterance);
+    }catch(error){setSpeechStatus(error instanceof Error?error.message:'Không thể phát giọng đọc.');}
+  };
+  const speakGameReview=(language:ReviewSpeechLanguage,rows:Ply[]=analysis)=>{
+    if(!rows.length){setSpeechStatus('Chưa có dữ liệu phân tích để đọc.');return;}
+    const white=accuracyFromLoss(rows.filter(x=>x.mover==='white').map(x=>x.loss||0));
+    const black=accuracyFromLoss(rows.filter(x=>x.mover==='black').map(x=>x.loss||0));
+    const outcome=game.isCheckmate()?(game.turn()==='w'?'Đen thắng':'Trắng thắng'):game.isDraw()?'Ván đấu hòa':gameFinished?(message||'Ván đấu đã kết thúc'):'Ván đấu đã kết thúc';
+    const opponent=externalGame?'đối thủ trong ván Chess.com':activeBot.name+' ở mức '+activeBot.elo+' Elo';
+    speakReviewText(language,makeGameReviewNarration(language,rows,playerSide,white,black,outcome,opponent));
+  };
+  const speakCurrentMove=(language:ReviewSpeechLanguage)=>{
+    if(!selectedAnalysis){setSpeechStatus('Hãy chọn một nước đi trong phần phân tích trước.');return;}
+    const mark=selectedAnalysis.mark||'Good';
+    const text=language==='vi'
+      ?'Nước '+selectedAnalysis.san+'. Stockfish đánh giá: '+mark+'. Độ hụt đánh giá '+Math.round(selectedAnalysis.loss||0)+' centipawn. Nước tốt nhất được đề xuất là '+(selectedAnalysis.best||'chưa có dữ liệu')+'. '+explanation
+      :'Move '+selectedAnalysis.san+'. Stockfish classification: '+mark+'. Evaluation loss: '+Math.round(selectedAnalysis.loss||0)+' centipawns. The recommended best move is '+(selectedAnalysis.best||'not available')+'. '+explanation;
+    speakReviewText(language,text);
+  };
+  const stopReviewSpeech=()=>{
+    if('speechSynthesis' in window)window.speechSynthesis.cancel();
+    setSpeechStatus('Đã dừng đọc.');
+  };
+  const testReviewVoice=(language:ReviewSpeechLanguage)=>{
+    const sample=language==='vi'
+      ?'Xin chào! Tôi là cô Nguyễn Phương Anh. Tôi sẽ đọc nhận xét, độ chính xác và những nước đi quan trọng trong ván cờ của bạn.'
+      :'Hello! I am Sweetie Fox. I will read your chess game review, estimated accuracy, and the most important moves.';
+    speakReviewText(language,sample);
+  };
   const playSound=useCallback((kind:'move'|'capture'|'check'|'castle'|'promotion'|'end'|'click'|'start'|'mate'|'notification')=>{
     if(!soundOn||(kind==='move'&&!soundMoves)||(kind!=='move'&&!soundAlerts))return;
     try{
@@ -412,6 +506,15 @@ export default function App(){
         saveCoachGameRecord({id:String(Date.now()),playedAt:new Date().toISOString(),botElo:targetElo,playerSide,result:coachResult,pgn:game.pgn(),moves:coachMoves});
       }
       setReview(true);setReviewIndex(snapshot.length);setMessage('Phân tích hoàn tất · '+preset.label+'. Chọn nước đi phía trên để xem đánh giá, Best Move và biến thể.');
+      if(autoReadReview){
+        const language:ReviewSpeechLanguage=reviewVoiceChoice==='pa'?'vi':'en';
+        const white=accuracyFromLoss(reviewed.filter(x=>x.mover==='white').map(x=>x.loss||0));
+        const black=accuracyFromLoss(reviewed.filter(x=>x.mover==='black').map(x=>x.loss||0));
+        const outcome=game.isCheckmate()?(game.turn()==='w'?'Đen thắng':'Trắng thắng'):game.isDraw()?'Ván đấu hòa':gameFinished?(message||'Ván đấu đã kết thúc'):'Ván đấu đã kết thúc';
+        const opponent=externalGame?'đối thủ trong ván Chess.com':activeBot.name+' ở mức '+activeBot.elo+' Elo';
+        const narration=makeGameReviewNarration(language,reviewed,playerSide,white,black,outcome,opponent);
+        window.setTimeout(()=>speakReviewText(language,narration),350);
+      }
     }catch(error){setMessage('Phân tích bị gián đoạn: '+(error instanceof Error?error.message:String(error))+'. Các nước đã phân tích vẫn được giữ lại.');}
     finally{setAnalyzing(false);}
   };
@@ -776,7 +879,7 @@ export default function App(){
           <button className="secondary full setup-again" onClick={()=>setScreen('setup')}>Thiết lập trận mới</button>
           <div className="position-card"><div className="position-card-head"><b>Đánh giá thế cờ</b><span>HEURISTIC</span></div><div className="position-metrics"><div><small>Vật chất</small><b>{positionMetrics.material>0?'+':''}{positionMetrics.material.toFixed(1)}</b></div><div><small>Kiểm soát trung tâm</small><b>{positionMetrics.center>0?'+':''}{positionMetrics.center}/4</b></div><div><small>Hoạt động quân</small><b>{positionMetrics.activity>0?'+':''}{positionMetrics.activity}</b></div></div><small className="position-note">Ước lượng từ vật chất và ô bị khống chế; không thay thế đánh giá Stockfish.</small></div>
           <div className="divider"/><div className="tabs"><button className={tab==='moves'?'tab active-tab':''} onClick={()=>setTab('moves')}>Nước đi</button><button className={tab==='analysis'?'tab active-tab':''} onClick={()=>setTab('analysis')}>Phân tích</button></div>
-          {tab==='moves'?<><div className="move-list">{movePairs.length?movePairs.map((pair,i)=><div className="move-row" key={i}><span className="move-no">{i+1}.</span><button onClick={()=>goReview(i*2+1)} className={review&&reviewIndex===i*2+1?'chosen':''}>{pair[0]}</button><button onClick={()=>goReview(i*2+2)} className={review&&reviewIndex===i*2+2?'chosen':''}>{pair[1]}</button></div>):<div className="empty">Các nước đi sẽ xuất hiện tại đây.</div>}</div><div className="review-controls"><button onClick={()=>goReview(0)} title="Đầu ván">|◀</button><button onClick={()=>goReview(reviewIndex-1)} title="Nước trước">◀</button><button onClick={()=>goReview(reviewIndex+1)} title="Nước tiếp">▶</button><button onClick={()=>goReview(history.length)} title="Cuối ván">▶|</button></div><button className="secondary full" onClick={()=>{setReview(false);setMessage('Trở lại ván đấu hiện tại.');}}>↩ Trở lại ván đấu</button></>:<><button className="primary full" onClick={analyzeGame} disabled={analyzing||!history.length}>{analyzing?`◌ Đang phân tích ${analysisProgress.done}/${analysisProgress.total}…`:'⌁ Analyze Game'}</button>{analyzing&&<div className="analysis-progress"><div><span style={{width:`${analysisProgress.total?analysisProgress.done/analysisProgress.total*100:0}%`}}/></div><small>{analysisProgress.done} / {analysisProgress.total} nước đã xử lý · Stockfish chạy nền</small></div>}{analyzing&&<button className="analysis-stop-button" onClick={()=>stopEngine()}>■ Dừng phân tích</button>}{analysis.length>0?<><div className="accuracy-grid"><div><small>TRẮNG · ENGINE ACCURACY (ƯỚC TÍNH)</small><b>{accuracyFromLoss(whiteLoss)}%</b></div><div><small>ĐEN · ENGINE ACCURACY (ƯỚC TÍNH)</small><b>{accuracyFromLoss(blackLoss)}%</b></div></div><div className="stats-list">{(['Best','Excellent','Good','Inaccuracy','Mistake','Blunder','Missed Win'] as Mark[]).map(m=><div key={m}><span className={`mark-dot ${markClass(m)}`}/>{m}<b>{counts('white',m)+counts('black',m)}</b></div>)}</div><div className="chart-box"><b>Evaluation graph</b><ResponsiveContainer width="100%" height={170}><LineChart data={evalPoints}><CartesianGrid strokeDasharray="3 3" stroke="#34423b"/><XAxis dataKey="move" tick={{fontSize:10,fill:'#9aa69e'}}/><YAxis domain={[-600,600]} tick={{fontSize:10,fill:'#9aa69e'}}/><Tooltip formatter={(v:any)=>[`${v} cp`,'Đánh giá']}/><Line type="monotone" dataKey="cp" stroke="#8cc47b" strokeWidth={2} dot={{r:3}} activeDot={{r:5,onClick:(_:any,p:any)=>goReview(p.index)}}/>{evalPoints.filter(p=>p.mark==='Mistake'||p.mark==='Blunder').map((p,i)=><ReferenceDot key={i} x={p.move} y={p.cp} r={5} fill="#e46b5e" stroke="none"/>)}</LineChart></ResponsiveContainer><small>Centipawn · Giá trị dương nghiêng về Trắng · Accuracy dùng hàm mũ exp(-loss/180), không phải công thức Chess.com.</small></div><div className="analysis-moves">{analysis.map((p,i)=><button key={i} onClick={()=>goReview(i+1)}><span>{i+1}. {p.san}</span><b className={`mark-text ${markClass(p.mark)}`}>{p.mark}</b></button>)}</div>{selectedAnalysis&&<div className="analysis-detail"><div className="detail-heading">{selectedAnalysis.san} · {selectedAnalysis.mark}</div><p>{explanation}</p><div><span>Nước tốt nhất:</span> <b>{selectedAnalysis.best||'—'}</b></div><div><span>Độ hụt đánh giá:</span> <b>{Math.round(selectedAnalysis.loss||0)} cp</b></div>{selectedAnalysis.variations?.slice(0,3).map(v=><small key={v.multipv}>PV {v.multipv}: {uciLineToSan(selectedAnalysis.beforeFen,v.pv,10)||v.pv}</small>)}</div>}{moveComparison&&<div className="move-comparison"><div className="move-comparison-heading"><b>COMPARE MY MOVE VS BEST MOVE</b><small>So sánh thế cờ sau nước thực tế và sau nước tốt nhất của Stockfish.</small></div><div className="move-comparison-grid"><article><div className="move-comparison-title"><span>NƯỚC ĐÃ ĐI</span><b>{selectedAnalysis?.san}</b><em>{selectedAnalysis?.mark}</em></div><div className="move-comparison-board"><Chessboard options={{position:moveComparison.playedFen,boardOrientation:playerSide,allowDragging:false,showNotation:true,boardStyle:{borderRadius:8},darkSquareStyle:{backgroundColor:'#23364e'},lightSquareStyle:{backgroundColor:'#dce9f4'}}}/></div></article><article><div className="move-comparison-title best"><span>STOCKFISH ĐỀ XUẤT</span><b>{moveComparison.bestSan}</b><em>BEST MOVE · {selectedAnalysis?.best}</em></div><div className="move-comparison-board"><Chessboard options={{position:moveComparison.bestFen,boardOrientation:playerSide,allowDragging:false,showNotation:true,boardStyle:{borderRadius:8},darkSquareStyle:{backgroundColor:'#23364e'},lightSquareStyle:{backgroundColor:'#dce9f4'}}}/></div></article></div><div className="move-comparison-caption">Ván cờ không thay đổi. Hai bàn cờ chỉ dùng để quan sát sự khác biệt giữa hai lựa chọn.</div></div>}</>:<div className="empty">Chơi một ván cờ, sau đó nhấn Analyze Game để phân tích bằng Stockfish.</div>}</>}
+          {tab==='moves'?<><div className="move-list">{movePairs.length?movePairs.map((pair,i)=><div className="move-row" key={i}><span className="move-no">{i+1}.</span><button onClick={()=>goReview(i*2+1)} className={review&&reviewIndex===i*2+1?'chosen':''}>{pair[0]}</button><button onClick={()=>goReview(i*2+2)} className={review&&reviewIndex===i*2+2?'chosen':''}>{pair[1]}</button></div>):<div className="empty">Các nước đi sẽ xuất hiện tại đây.</div>}</div><div className="review-controls"><button onClick={()=>goReview(0)} title="Đầu ván">|◀</button><button onClick={()=>goReview(reviewIndex-1)} title="Nước trước">◀</button><button onClick={()=>goReview(reviewIndex+1)} title="Nước tiếp">▶</button><button onClick={()=>goReview(history.length)} title="Cuối ván">▶|</button></div><button className="secondary full" onClick={()=>{setReview(false);setMessage('Trở lại ván đấu hiện tại.');}}>↩ Trở lại ván đấu</button></>:<><button className="primary full" onClick={analyzeGame} disabled={analyzing||!history.length}>{analyzing?`◌ Đang phân tích ${analysisProgress.done}/${analysisProgress.total}…`:'⌁ Analyze Game'}</button>{analyzing&&<div className="analysis-progress"><div><span style={{width:`${analysisProgress.total?analysisProgress.done/analysisProgress.total*100:0}%`}}/></div><small>{analysisProgress.done} / {analysisProgress.total} nước đã xử lý · Stockfish chạy nền</small></div>}{analyzing&&<button className="analysis-stop-button" onClick={()=>stopEngine()}>■ Dừng phân tích</button>}{analysis.length>0?<><div className="accuracy-grid"><div><small>TRẮNG · ENGINE ACCURACY (ƯỚC TÍNH)</small><b>{accuracyFromLoss(whiteLoss)}%</b></div><div><small>ĐEN · ENGINE ACCURACY (ƯỚC TÍNH)</small><b>{accuracyFromLoss(blackLoss)}%</b></div></div><div className="stats-list">{(['Best','Excellent','Good','Inaccuracy','Mistake','Blunder','Missed Win'] as Mark[]).map(m=><div key={m}><span className={`mark-dot ${markClass(m)}`}/>{m}<b>{counts('white',m)+counts('black',m)}</b></div>)}</div><div className="chart-box"><b>Evaluation graph</b><ResponsiveContainer width="100%" height={170}><LineChart data={evalPoints}><CartesianGrid strokeDasharray="3 3" stroke="#34423b"/><XAxis dataKey="move" tick={{fontSize:10,fill:'#9aa69e'}}/><YAxis domain={[-600,600]} tick={{fontSize:10,fill:'#9aa69e'}}/><Tooltip formatter={(v:any)=>[`${v} cp`,'Đánh giá']}/><Line type="monotone" dataKey="cp" stroke="#8cc47b" strokeWidth={2} dot={{r:3}} activeDot={{r:5,onClick:(_:any,p:any)=>goReview(p.index)}}/>{evalPoints.filter(p=>p.mark==='Mistake'||p.mark==='Blunder').map((p,i)=><ReferenceDot key={i} x={p.move} y={p.cp} r={5} fill="#e46b5e" stroke="none"/>)}</LineChart></ResponsiveContainer><small>Centipawn · Giá trị dương nghiêng về Trắng · Accuracy dùng hàm mũ exp(-loss/180), không phải công thức Chess.com.</small></div><div className="analysis-moves">{analysis.map((p,i)=><button key={i} onClick={()=>goReview(i+1)}><span>{i+1}. {p.san}</span><b className={`mark-text ${markClass(p.mark)}`}>{p.mark}</b></button>)}</div>{selectedAnalysis&&<div className="analysis-detail"><div className="detail-heading">{selectedAnalysis.san} · {selectedAnalysis.mark}</div><p>{explanation}</p><div className="analysis-speech-actions"><button onClick={()=>speakCurrentMove('vi')}>🔊 Nghe tiếng Việt</button><button onClick={()=>speakCurrentMove('en')}>🔊 Listen in English</button></div><div><span>Nước tốt nhất:</span> <b>{selectedAnalysis.best||'—'}</b></div><div><span>Độ hụt đánh giá:</span> <b>{Math.round(selectedAnalysis.loss||0)} cp</b></div>{selectedAnalysis.variations?.slice(0,3).map(v=><small key={v.multipv}>PV {v.multipv}: {uciLineToSan(selectedAnalysis.beforeFen,v.pv,10)||v.pv}</small>)}</div>}{moveComparison&&<div className="move-comparison"><div className="move-comparison-heading"><b>COMPARE MY MOVE VS BEST MOVE</b><small>So sánh thế cờ sau nước thực tế và sau nước tốt nhất của Stockfish.</small></div><div className="move-comparison-grid"><article><div className="move-comparison-title"><span>NƯỚC ĐÃ ĐI</span><b>{selectedAnalysis?.san}</b><em>{selectedAnalysis?.mark}</em></div><div className="move-comparison-board"><Chessboard options={{position:moveComparison.playedFen,boardOrientation:playerSide,allowDragging:false,showNotation:true,boardStyle:{borderRadius:8},darkSquareStyle:{backgroundColor:'#23364e'},lightSquareStyle:{backgroundColor:'#dce9f4'}}}/></div></article><article><div className="move-comparison-title best"><span>STOCKFISH ĐỀ XUẤT</span><b>{moveComparison.bestSan}</b><em>BEST MOVE · {selectedAnalysis?.best}</em></div><div className="move-comparison-board"><Chessboard options={{position:moveComparison.bestFen,boardOrientation:playerSide,allowDragging:false,showNotation:true,boardStyle:{borderRadius:8},darkSquareStyle:{backgroundColor:'#23364e'},lightSquareStyle:{backgroundColor:'#dce9f4'}}}/></div></article></div><div className="move-comparison-caption">Ván cờ không thay đổi. Hai bàn cờ chỉ dùng để quan sát sự khác biệt giữa hai lựa chọn.</div></div>}</>:<div className="empty">Chơi một ván cờ, sau đó nhấn Analyze Game để phân tích bằng Stockfish.</div>}</>}
         </aside></div>
       </>}
 
@@ -795,7 +898,14 @@ export default function App(){
             <div><small>TRẮNG ACCURACY</small><b>{accuracyFromLoss(whiteLoss)}%</b></div>
             <div><small>ĐEN ACCURACY</small><b>{accuracyFromLoss(blackLoss)}%</b></div>
           </div><div className="game-review-marks">{(['Best','Excellent','Good','Inaccuracy','Mistake','Blunder','Missed Win'] as Mark[]).map(m=><div key={m}><span>{m}</span><b>{counts('white',m)+counts('black',m)}</b></div>)}</div>
-          <p className="game-review-note">Xem phân tích chi tiết để xem biểu đồ lợi thế, từng nước đi và nước tốt nhất của Stockfish.</p></>:<p>{analyzing?`Stockfish đang phân tích ${analysisProgress.done}/${analysisProgress.total} nước đi…`:'Đang chuẩn bị phân tích ván đấu.'}</p>}
+          <p className="game-review-note">Xem phân tích chi tiết để xem biểu đồ lợi thế, từng nước đi và nước tốt nhất của Stockfish.</p><div className="game-review-voice-card">
+            <div className="game-review-voice-heading"><div><small>AI VOICE REVIEW</small><b>Nghe đánh giá ván đấu</b></div><span>{speechStatus}</span></div>
+            <div className="game-review-voice-actions">
+              <button onClick={()=>speakGameReview('vi')} disabled={!analysis.length}>🎙 Cô Nguyễn Phương Anh · Tiếng Việt</button>
+              <button onClick={()=>speakGameReview('en')} disabled={!analysis.length}>🎙 Cô Sweetie Fox · English</button>
+              <button className="stop" onClick={stopReviewSpeech}>■ Dừng</button>
+            </div>
+          </div></>:<p>{analyzing?`Stockfish đang phân tích ${analysisProgress.done}/${analysisProgress.total} nước đi…`:'Đang chuẩn bị phân tích ván đấu.'}</p>}
           <div className="game-review-actions"><button className="primary" onClick={()=>{setShowGameReview(false);setReview(true);setReviewIndex(history.length);setTab('analysis');setScreen('game');}}>Xem phân tích chi tiết →</button><button className="secondary" onClick={downloadPgn}>Tải PGN</button><button className="secondary" onClick={()=>newGame(playerSide,minutes)}>Chơi ván mới</button></div>
         </section>
       </div>}
@@ -807,6 +917,24 @@ export default function App(){
           <div className="settings-section"><h3>Stockfish Engine</h3><label>Chế độ phân tích</label><select value={engineMode} onChange={e=>setEngineMode(e.target.value as EngineMode)}><option value="quick">Quick · 220 ms / depth 10</option><option value="standard">Standard · 450 ms / depth 14</option><option value="deep">Deep · 900 ms / depth 18</option><option value="maximum">Maximum · 1600 ms / depth 22</option></select><label>MultiPV · số phương án</label><select value={multiPV} onChange={e=>setMultiPV(Number(e.target.value))}>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n} phương án</option>)}</select><label>Hash memory: {engineHash} MB</label><input type="range" min="16" max="256" step="16" value={engineHash} onChange={e=>setEngineHash(Number(e.target.value))}/><label>Threads: 1 · Stockfish 19 Lite · single-thread</label><label className="setting-check"><input type="checkbox" checked={limitStrength} onChange={e=>setLimitStrength(e.target.checked)}/> Giới hạn sức mạnh theo Elo</label><label>Elo mục tiêu: {targetElo}</label><input type="range" min="1320" max="2800" step="20" value={targetElo} onChange={e=>setTargetElo(Number(e.target.value))}/><label>Move Overhead: {moveOverhead} ms</label><input type="range" min="0" max="150" step="5" value={moveOverhead} onChange={e=>setMoveOverhead(Number(e.target.value))}/></div>
           <div className="settings-section"><h3>Bàn cờ</h3><label>Màu bàn cờ</label><select value={boardTheme} onChange={e=>setBoardTheme(e.target.value)}><option value="classic">Classic Green</option><option value="blue">Tournament Blue</option><option value="walnut">Walnut</option><option value="mono">Monochrome</option><option value="mint">Mint</option></select></div>
           <div className="settings-section"><h3>Âm thanh</h3><label className="setting-check"><input type="checkbox" checked={soundOn} onChange={e=>setSoundOn(e.target.checked)}/> Bật âm thanh</label><label>Âm lượng: {soundVolume}%</label><input type="range" min="0" max="100" value={soundVolume} onChange={e=>setSoundVolume(Number(e.target.value))}/><label className="setting-check"><input type="checkbox" checked={soundMoves} onChange={e=>setSoundMoves(e.target.checked)}/> Âm thanh nước đi</label><label className="setting-check"><input type="checkbox" checked={soundAlerts} onChange={e=>setSoundAlerts(e.target.checked)}/> Âm thanh cảnh báo / bắt quân / chiếu</label><button className="secondary" onClick={()=>playSound('move')}>▶ Nghe thử</button></div>
+          <div className="settings-section review-voice-settings">
+            <h3>AI Voice · Đọc đánh giá ván đấu</h3>
+            <p>Hai hồ sơ giọng đọc cho phần tổng kết sau mỗi ván và nhận xét từng nước đi.</p>
+            <div className="review-voice-options">
+              <article className={reviewVoiceChoice==='pa'?'selected':''}>
+                <div><b>Cô Nguyễn Phương Anh</b><small>Tiếng Việt · Giọng đọc nữ</small></div>
+                <button type="button" onClick={()=>{setReviewVoiceChoice('pa');testReviewVoice('vi');}}>Chọn & nghe thử</button>
+              </article>
+              <article className={reviewVoiceChoice==='sweetie'?'selected':''}>
+                <div><b>Cô Sweetie Fox</b><small>English · Female voice profile</small></div>
+                <button type="button" onClick={()=>{setReviewVoiceChoice('sweetie');testReviewVoice('en');}}>Select & preview</button>
+              </article>
+            </div>
+            <label className="setting-check"><input type="checkbox" checked={autoReadReview} onChange={e=>setAutoReadReview(e.target.checked)}/> Tự động đọc đánh giá khi phân tích ván đấu hoàn tất</label>
+            <label>Tốc độ đọc: {reviewSpeechRate.toFixed(2)}×</label>
+            <input type="range" min="0.8" max="1.25" step="0.05" value={reviewSpeechRate} onChange={e=>setReviewSpeechRate(Number(e.target.value))}/>
+            <div className="review-voice-status">{speechStatus}<br/>{speechVoices.length} giọng hệ thống khả dụng. Tên hai cô là tên hồ sơ trong Bách's Chess; âm thanh được tạo bởi giọng tiếng Việt/tiếng Anh có sẵn trên thiết bị, không sao chép giọng của người thật.</div>
+          </div>
           <button className="primary full" onClick={()=>setShowSettings(false)}>Lưu cài đặt</button>
         </section>
       </div>}
