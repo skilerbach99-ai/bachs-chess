@@ -626,7 +626,7 @@ export default function App(){
   useEffect(()=>{
     if(history.length===0)return;
     try{
-      localStorage.setItem('bach-chess-last-game-v1',JSON.stringify({pgn,fen:game.fen(),history,playerSide,botElo:targetElo,botProfileId:currentBotId,minutes,remaining,finished:gameFinished||game.isGameOver(),externalGame,importedGameLabel,savedAt:new Date().toISOString()}));
+      localStorage.setItem('bach-chess-last-game-v1',JSON.stringify({pgn,fen:game.fen(),history,playerSide,botElo:targetElo,botProfileId:currentBotId,minutes,remaining,finished:gameFinished||game.isGameOver(),externalGame,importedGameLabel,matchId:currentMatchIdRef.current,savedAt:new Date().toISOString()}));
       setSavedGameAvailable(true);
     }catch(error){console.warn('Không thể tự động lưu ván cờ.',error);}
   },[pgn,game,history,playerSide,targetElo,currentBotId,minutes,remaining,gameFinished,externalGame,importedGameLabel]);
@@ -637,8 +637,9 @@ export default function App(){
   const resumeSavedGame=()=>{
     try{
       const raw=localStorage.getItem('bach-chess-last-game-v1');if(!raw)throw new Error('Không có ván cờ đã lưu.');
-      const saved=JSON.parse(raw) as {fen:string;history:Ply[];playerSide:Side;minutes:number;remaining:{white:number;black:number};finished:boolean;externalGame?:boolean;importedGameLabel?:string;botProfileId?:string};
+      const saved=JSON.parse(raw) as {fen:string;history:Ply[];playerSide:Side;minutes:number;remaining:{white:number;black:number};finished:boolean;externalGame?:boolean;importedGameLabel?:string;botProfileId?:string;matchId?:string};
       const restored=new Chess(saved.fen);if(!Array.isArray(saved.history))throw new Error('Dữ liệu lịch sử ván cờ không hợp lệ.');
+      currentMatchIdRef.current=saved.matchId||createMatchId();ratedGameRef.current='';
       setExternalGame(Boolean(saved.externalGame));setImportedGameLabel(saved.importedGameLabel||'');if(saved.botProfileId&&BOT_PROFILES.some(p=>p.id===saved.botProfileId))setCurrentBotId(saved.botProfileId);setGame(restored);gameRef.current=restored;setHistory(saved.history);historyRef.current=saved.history;
       setPlayerSide(saved.playerSide||'white');setMinutes(Number(saved.minutes)||0);setRemaining(saved.remaining||{white:0,black:0});
       const finished=Boolean(saved.finished||restored.isGameOver());setGameFinished(finished);setActive(!finished);
