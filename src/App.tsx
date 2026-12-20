@@ -544,6 +544,15 @@ export default function App(){
   const movePairs=useMemo(()=>{const rows:string[][]=[];for(let i=0;i<history.length;i+=2)rows.push([history[i]?.san||'',history[i+1]?.san||'']);return rows;},[history]);
   const whiteLoss=analysis.filter(x=>x.mover==='white').map(x=>x.loss||0),blackLoss=analysis.filter(x=>x.mover==='black').map(x=>x.loss||0);
   const counts=(side:Side,mark:Mark)=>analysis.filter(x=>x.mover===side&&x.mark===mark).length;
+
+  const reviewCategoryRows=[
+    {key:'brilliant',label:'Thiên tài',icon:'!!',white:0,black:0,tone:'brilliant',note:'Chưa có bộ phân loại Brilliant riêng.'},
+    {key:'excellent',label:'Tuyệt',icon:'!',white:counts('white','Excellent'),black:counts('black','Excellent'),tone:'excellent',note:'Nước được Stockfish đánh giá Excellent.'},
+    {key:'book',label:'Chủ đề sách',icon:'▤',white:0,black:0,tone:'book',note:'Chưa tích hợp đối chiếu Opening Book cho từng nước.'},
+    {key:'mistake',label:'Sai lầm',icon:'?',white:counts('white','Mistake'),black:counts('black','Mistake'),tone:'mistake',note:'Nước đi làm mất đáng kể lợi thế.'},
+    {key:'missed',label:'Bỏ lỡ',icon:'×',white:counts('white','Missed Win'),black:counts('black','Missed Win'),tone:'missed',note:'Bỏ lỡ cơ hội chuyển hóa thế thắng.'},
+    {key:'blunder',label:'Nước sai lầm ngớ ngẩn',icon:'??',white:counts('white','Blunder'),black:counts('black','Blunder'),tone:'blunder',note:'Sai lầm nghiêm trọng theo đánh giá Stockfish.'}
+  ];
   const positionMetrics=useMemo(()=>getPositionMetrics(shownGame),[shownGame]);
   const selectedAnalysis=reviewIndex>0?analysis[reviewIndex-1]:undefined;
   const displayedBestMove=review&&selectedAnalysis?.best?selectedAnalysis.best:hint;
@@ -899,25 +908,75 @@ export default function App(){
         <div className="footer-credit">Made by <button type="button" onClick={()=>setShowCredits(true)} aria-label="Xem thông tin tác giả Phạm Gia Bách">Phạm Gia Bách</button></div>
       </footer>
       {gameOver&&history.length>0&&showGameReview&&<div className="game-review-backdrop">
-        <section className="game-review-dialog">
+        <section className="game-review-dialog chesscom-review-dialog" role="dialog" aria-modal="true" aria-label="Đánh giá ván đấu">
           <button className="game-review-close" onClick={()=>setShowGameReview(false)} aria-label="Đóng">×</button>
-          <div className="eyebrow">BÁCH'S CHESS · GAME REVIEW</div>
-          <h2>{game.isCheckmate()?(game.turn()===(playerSide==='white'?'w':'b')?'Bạn đã thua':'Bạn đã thắng'):'Ván đấu đã kết thúc'}</h2>
-          <p className="game-review-result">{game.isCheckmate()?'Chiếu hết':game.isDraw()?'Hòa':'Kết thúc ván đấu'} · {history.length} nửa nước đi</p>{lastRatingResult&&<div className="rating-result-card"><div><span>ĐIỂM ELO SAU TRẬN</span><strong>{lastRatingResult.new_rating}</strong></div><b className={lastRatingResult.rating_change>=0?'rating-up':'rating-down'}>{lastRatingResult.rating_change>=0?'+':''}{lastRatingResult.rating_change} Elo</b><small>{account.session?'Đã lưu vào hồ sơ trực tuyến':'Đã lưu trên thiết bị này'} · Đối thủ {targetElo} Elo</small></div>}
-          {analyzing&&<div className="game-review-progress"><span style={{width:`${analysisProgress.total?analysisProgress.done/analysisProgress.total*100:0}%`}}/></div>}
-          {analysis.length>0?<><div className="game-review-score-grid">
-            <div><small>TRẮNG ACCURACY</small><b>{accuracyFromLoss(whiteLoss)}%</b></div>
-            <div><small>ĐEN ACCURACY</small><b>{accuracyFromLoss(blackLoss)}%</b></div>
-          </div><div className="game-review-marks">{(['Best','Excellent','Good','Inaccuracy','Mistake','Blunder','Missed Win'] as Mark[]).map(m=><div key={m}><span>{m}</span><b>{counts('white',m)+counts('black',m)}</b></div>)}</div>
-          <p className="game-review-note">Xem phân tích chi tiết để xem biểu đồ lợi thế, từng nước đi và nước tốt nhất của Stockfish.</p><div className="game-review-voice-card">
-            <div className="game-review-voice-heading"><div><small>AI VOICE REVIEW</small><b>Nghe đánh giá ván đấu</b></div><span>{speechStatus}</span></div>
-            <div className="game-review-voice-actions">
-              <button onClick={()=>speakGameReview('vi')} disabled={!analysis.length}>🎙 Cô Nguyễn Phương Anh · Tiếng Việt</button>
-              <button onClick={()=>speakGameReview('en')} disabled={!analysis.length}>🎙 Cô Sweetie Fox · English</button>
-              <button className="stop" onClick={stopReviewSpeech}>■ Dừng</button>
+          <div className="review-dialog-titlebar">
+            <div><div className="eyebrow">BÁCH'S CHESS · GAME REVIEW</div>
+              <h2>{game.isCheckmate()?(game.turn()===(playerSide==='white'?'w':'b')?'Bạn đã thua':'Bạn đã thắng'):'Ván đấu đã kết thúc'}</h2>
+              <p className="game-review-result">{game.isCheckmate()?'Chiếu hết':game.isDraw()?'Hòa':'Kết thúc ván đấu'} · {history.length} nửa nước đi</p>
             </div>
-          </div></>:<p>{analyzing?`Stockfish đang phân tích ${analysisProgress.done}/${analysisProgress.total} nước đi…`:'Đang chuẩn bị phân tích ván đấu.'}</p>}
-          <div className="game-review-actions"><button className="primary" onClick={()=>{setShowGameReview(false);setReview(true);setReviewIndex(history.length);setTab('analysis');setScreen('game');}}>Xem phân tích chi tiết →</button><button className="secondary" onClick={downloadPgn}>Tải PGN</button><button className="secondary" onClick={()=>newGame(playerSide,minutes)}>Chơi ván mới</button></div>
+            <div className="review-result-pill">{game.isCheckmate()?(game.turn()===(playerSide==='white'?'w':'b')?'THẤT BẠI':'CHIẾN THẮNG'):game.isDraw()?'HÒA':'ĐÃ KẾT THÚC'}</div>
+          </div>
+          {analyzing&&<div className="game-review-progress"><span style={{width:`${analysisProgress.total?analysisProgress.done/analysisProgress.total*100:0}%`}}/></div>}
+          <div className="chesscom-review-layout">
+            <section className="review-board-column">
+              <div className="review-board-player review-board-player-top">
+                <span className="review-player-piece dark-piece">♚</span>
+                <span><b>{externalGame?'Quân Đen · Chess.com':'Đối thủ · '+activeBot.name}</b><small>{externalGame?importedGameLabel:activeBot.elo+' Elo'}</small></span>
+                <em>ĐEN</em>
+              </div>
+              <div className="review-board-frame">
+                <Chessboard options={{position:game.fen(),boardOrientation:'white',allowDragging:false,showNotation:true,animationDurationInMs:0,boardStyle:{borderRadius:5},darkSquareStyle:{backgroundColor:'#77965f'},lightSquareStyle:{backgroundColor:'#e9edcf'}}}/>
+              </div>
+              <div className="review-board-player review-board-player-bottom">
+                <span className="review-player-piece light-piece">♔</span>
+                <span><b>{externalGame?'Quân Trắng · Chess.com':'Bạn · Trắng'}</b><small>{externalGame?importedGameLabel:account.profile?.display_name||account.session?.user?.email||'Người chơi'}</small></span>
+                <em>TRẮNG</em>
+              </div>
+              {lastRatingResult&&<div className="review-rating-mini"><span>ĐIỂM ELO SAU TRẬN</span><b>{lastRatingResult.new_rating}</b><strong className={lastRatingResult.rating_change>=0?'rating-up':'rating-down'}>{lastRatingResult.rating_change>=0?'+':''}{lastRatingResult.rating_change} Elo</strong></div>}
+            </section>
+            <section className="review-score-column">
+              <div className="review-score-section-title"><span className="review-crown">♛</span><b>Các kỳ thủ</b></div>
+              <div className="review-score-table">
+                <div className="review-score-head">
+                  <span></span><b>Quân trắng</b><span></span><b>Đen</b>
+                </div>
+                <div className="review-accuracy-row">
+                  <strong>Độ chính xác</strong>
+                  <b>{analysis.length?accuracyFromLoss(whiteLoss).toFixed(1):'—'}</b>
+                  <span className="accuracy-center-icon">%</span>
+                  <b>{analysis.length?accuracyFromLoss(blackLoss).toFixed(1):'—'}</b>
+                </div>
+                {reviewCategoryRows.map(row=><div className="review-category-row" key={row.key} title={row.note}>
+                  <strong>{row.label}</strong>
+                  <b className={'review-count '+row.tone}>{analysis.length?row.white:'—'}</b>
+                  <span className={'review-category-icon '+row.tone}>{row.icon}</span>
+                  <b className={'review-count '+row.tone}>{analysis.length?row.black:'—'}</b>
+                </div>)}
+              </div>
+              {!analysis.length&&<div className="review-analysis-wait">{analyzing?'Stockfish đang phân tích '+analysisProgress.done+'/'+analysisProgress.total+' nửa nước đi…':'Đang chuẩn bị phân tích ván đấu.'}</div>}
+              {analysis.length>0&&<div className="review-extra-summary">
+                <span>Tốt nhất: <b>{counts('white','Best')+counts('black','Best')}</b></span>
+                <span>Tốt: <b>{counts('white','Good')+counts('black','Good')}</b></span>
+                <span>Chưa chính xác: <b>{counts('white','Inaccuracy')+counts('black','Inaccuracy')}</b></span>
+              </div>}
+              <div className="review-down-chevron">⌄</div>
+              <button className="review-see-game-button" onClick={()=>{setShowGameReview(false);setReview(true);setReviewIndex(history.length);setTab('analysis');setScreen('game');}}>Xem lại từng nước đi</button>
+              <div className="game-review-voice-card review-voice-compact">
+                <div className="game-review-voice-heading"><div><small>AI VOICE REVIEW</small><b>Nghe đánh giá ván đấu</b></div><span>{speechStatus}</span></div>
+                <div className="game-review-voice-actions">
+                  <button onClick={()=>speakGameReview('vi')} disabled={!analysis.length}>🎙 Cô Nguyễn Phương Anh</button>
+                  <button onClick={()=>speakGameReview('en')} disabled={!analysis.length}>🎙 Cô Sweetie Fox</button>
+                  <button className="stop" onClick={stopReviewSpeech}>■ Dừng</button>
+                </div>
+              </div>
+            </section>
+          </div>
+          <div className="review-dialog-footer">
+            <button className="secondary" onClick={downloadPgn}>Tải PGN</button>
+            <button className="secondary" onClick={()=>newGame(playerSide,minutes)}>Chơi ván mới</button>
+          </div>
+          <p className="review-rating-disclaimer">Độ chính xác được Bách's Chess ước tính từ chênh lệch đánh giá Stockfish; không phải công thức Accuracy hoặc phân loại độc quyền của Chess.com. “Thiên tài” và “Chủ đề sách” hiện chỉ hiển thị khi có bộ phân loại chuyên biệt.</p>
         </section>
       </div>}
       <AccountCenter open={account.accountOpen} onClose={()=>account.setAccountOpen(false)} session={account.session} profile={account.profile} rating={account.rating} gamesPlayed={account.gamesPlayed} busy={account.busy} notice={account.notice} configured={account.configured} onSignIn={account.signIn} onSignUp={account.signUp} onResendConfirmation={account.resendConfirmation} onSignOut={account.signOut}/>
