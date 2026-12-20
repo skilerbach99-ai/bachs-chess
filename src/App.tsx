@@ -203,8 +203,10 @@ function makeGameReviewNarration(language:ReviewSpeechLanguage,rows:Ply[],player
   const markVi=(mark?:Mark)=>mark==='Blunder'?'sai lầm nghiêm trọng':mark==='Mistake'?'sai lầm':mark==='Inaccuracy'?'nước chưa chính xác':mark==='Missed Win'?'bỏ lỡ cơ hội thắng':mark==='Excellent'?'xuất sắc':mark==='Best'?'tốt nhất':'tốt';
   const moveNo=(index:number)=>Math.floor(index/2)+1;
   if(language==='en'){
+    const resultEnglish=outcome.includes('Trắng thắng')?'White won':outcome.includes('Đen thắng')?'Black won':outcome.toLowerCase().includes('hòa')?'The game was drawn':'The game has ended';
+    const opponentEnglish=opponent==='đối thủ trong ván Chess.com'?'your Chess.com opponent':opponent.replace(' ở mức ',' rated approximately ');
     const details=playerMistakes.map(row=>'Move '+moveNo(row.index)+', you played '+row.san+', while Stockfish preferred '+(row.best||'another continuation')+'. This was marked '+(row.mark||'inaccuracy')+'.').join(' ');
-    return 'Game review by Sweetie Fox. The game result: '+outcome+'. You played against '+opponent+'. Estimated accuracy: White '+whiteAccuracy.toFixed(1)+' percent, Black '+blackAccuracy.toFixed(1)+' percent. Your estimated accuracy was '+ownAccuracy.toFixed(1)+' percent. Your moves included '+severe+' mistakes or blunders, '+inaccuracies+' inaccuracies, and '+missed+' missed wins. '+(details||'Your moves were mostly sound according to the current Stockfish review.')+' These accuracy figures are calculated by Bach’s Chess and are not Chess.com accuracy ratings.';
+    return 'Game review by Sweetie Fox. The game result: '+resultEnglish+'. You played against '+opponentEnglish+'. Estimated accuracy: White '+whiteAccuracy.toFixed(1)+' percent, Black '+blackAccuracy.toFixed(1)+' percent. Your estimated accuracy was '+ownAccuracy.toFixed(1)+' percent. Your moves included '+severe+' mistakes or blunders, '+inaccuracies+' inaccuracies, and '+missed+' missed wins. '+(details||'Your moves were mostly sound according to the current Stockfish review.')+' These accuracy figures are calculated by Bach’s Chess and are not Chess.com accuracy ratings.';
   }
   const details=playerMistakes.map(row=>'Ở nước thứ '+moveNo(row.index)+', bạn đi '+row.san+', trong khi Stockfish đề xuất '+(row.best||'một phương án khác')+'. Nước này được đánh giá là '+markVi(row.mark)+'.').join(' ');
   return 'Cô Nguyễn Phương Anh xin đọc nhận xét ván đấu. '+outcome+'. Bạn đã đấu với '+opponent+'. Độ chính xác ước tính của Trắng là '+whiteAccuracy.toFixed(1)+' phần trăm, Đen là '+blackAccuracy.toFixed(1)+' phần trăm. Độ chính xác của bạn là '+ownAccuracy.toFixed(1)+' phần trăm. Các nước đi của bạn có '+severe+' sai lầm hoặc sai lầm nghiêm trọng, '+inaccuracies+' nước chưa chính xác và '+missed+' lần bỏ lỡ cơ hội thắng. '+(details||'Nhìn chung, các nước đi của bạn tương đối ổn theo đánh giá Stockfish trong ván này.')+' Lưu ý, đây là chỉ số ước tính theo công thức của Bách’s Chess, không phải chỉ số Accuracy của Chess.com.';
@@ -352,9 +354,10 @@ export default function App(){
   const speakCurrentMove=(language:ReviewSpeechLanguage)=>{
     if(!selectedAnalysis){setSpeechStatus('Hãy chọn một nước đi trong phần phân tích trước.');return;}
     const mark=selectedAnalysis.mark||'Good';
+    const explanationEnglish=mark==='Blunder'?'This move is a serious error. Review the opponent’s strongest reply.':mark==='Mistake'?'This move gives away a clear advantage. Compare it with the engine recommendation.':mark==='Inaccuracy'?'This move is playable, but the engine found a more accurate continuation.':mark==='Missed Win'?'A winning opportunity was missed. Compare the best move with the move played.':'This move keeps most of the position’s value according to Stockfish.';
     const text=language==='vi'
       ?'Nước '+selectedAnalysis.san+'. Stockfish đánh giá: '+mark+'. Độ hụt đánh giá '+Math.round(selectedAnalysis.loss||0)+' centipawn. Nước tốt nhất được đề xuất là '+(selectedAnalysis.best||'chưa có dữ liệu')+'. '+explanation
-      :'Move '+selectedAnalysis.san+'. Stockfish classification: '+mark+'. Evaluation loss: '+Math.round(selectedAnalysis.loss||0)+' centipawns. The recommended best move is '+(selectedAnalysis.best||'not available')+'. '+explanation;
+      :'Move '+selectedAnalysis.san+'. Stockfish classification: '+mark+'. Evaluation loss: '+Math.round(selectedAnalysis.loss||0)+' centipawns. The recommended best move is '+(selectedAnalysis.best||'not available')+'. '+explanationEnglish;
     speakReviewText(language,text);
   };
   const stopReviewSpeech=()=>{
