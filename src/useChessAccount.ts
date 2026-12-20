@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { accountConfigured, consumeAuthCallback, fetchChessProfile, getGuestRating, getStoredSession, recordGuestGame, refreshAccountSession, signInAccount, signOutAccount, signUpAccount, resendSignupConfirmation, submitRatedGame, type ChessProfile, type ChessSession, type RatedGameResult } from './account';
+import { accountConfigured, checkChessAdmin, consumeAuthCallback, fetchChessProfile, getGuestRating, getStoredSession, recordGuestGame, refreshAccountSession, signInAccount, signOutAccount, signUpAccount, resendSignupConfirmation, submitRatedGame, type ChessProfile, type ChessSession, type RatedGameResult } from './account';
 
 export function useChessAccount() {
   const [session, setSession] = useState<ChessSession | null>(() => getStoredSession());
   const [profile, setProfile] = useState<ChessProfile | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [guestRating, setGuestRating] = useState(getGuestRating);
   const [accountOpen, setAccountOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -12,8 +13,9 @@ export function useChessAccount() {
   const reloadProfile = useCallback(async (active: ChessSession) => {
     const valid = await refreshAccountSession(active);
     setSession(valid);
-    const next = await fetchChessProfile(valid);
+    const [next, admin] = await Promise.all([fetchChessProfile(valid), checkChessAdmin(valid)]);
     setProfile(next);
+    setIsAdmin(admin);
   }, []);
 
   useEffect(() => {
@@ -24,14 +26,14 @@ export function useChessAccount() {
         const activeSession = callbackSession || session;
         if (!activeSession || !accountConfigured) return;
         const valid = await refreshAccountSession(activeSession);
-        const nextProfile = await fetchChessProfile(valid);
+        const [nextProfile, admin] = await Promise.all([fetchChessProfile(valid), checkChessAdmin(valid)]);
         if (alive) {
-          setSession(valid); setProfile(nextProfile);
+          setSession(valid); setProfile(nextProfile); setIsAdmin(admin);
           if (callbackSession) { setNotice('Email đã được xác nhận thành công. Bạn đã đăng nhập vào Bách\'s Chess.'); setAccountOpen(true); }
         }
       } catch (error) {
         if (alive) {
-          setSession(null); setProfile(null);
+          setSession(null); setProfile(null); setIsAdmin(false);
           if (error instanceof Error) { setNotice(error.message); setAccountOpen(true); }
         }
       }
@@ -70,7 +72,7 @@ export function useChessAccount() {
 
   const signOut = useCallback(async () => {
     setBusy(true);
-    try { await signOutAccount(session); setSession(null); setProfile(null); setNotice('Đã đăng xuất.'); }
+    try { await signOutAccount(session); setSession(null); setProfile(null); setIsAdmin(false); setNotice('Đã đăng xuất.'); }
     finally { setBusy(false); }
   }, [session]);
 
@@ -86,5 +88,5 @@ export function useChessAccount() {
 
   const rating = profile?.rating ?? guestRating;
   const gamesPlayed = profile?.games_played ?? Number(localStorage.getItem('bachs-chess-guest-games-v1') || 0);
-  return { session, profile, rating, gamesPlayed, accountOpen, setAccountOpen, busy, notice, setNotice, signIn, signUp, resendConfirmation, signOut, recordGame, configured: accountConfigured };
+  return { session, profile, isAdmin, rating, gamesPlayed, accountOpen, setAccountOpen, busy, notice, setNotice, signIn, signUp, resendConfirmation, signOut, recordGame, configured: accountConfigured };
 }
