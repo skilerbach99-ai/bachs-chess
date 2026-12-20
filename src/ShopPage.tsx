@@ -5,6 +5,8 @@ type Props = {
   session: ChessSession | null;
   profile: ChessProfile | null;
   busy: boolean;
+  canReturnToGame: boolean;
+  onReturnToGame: () => void;
   onPurchase: (item: WalletItem) => Promise<unknown>;
   onSignIn: () => void;
   onSignUp: () => void;
@@ -12,7 +14,7 @@ type Props = {
 
 const money=(value:number)=>new Intl.NumberFormat('vi-VN').format(value)+' đ';
 
-export function ShopPage({session,profile,busy,onPurchase,onSignIn,onSignUp}:Props){
+export function ShopPage({session,profile,busy,canReturnToGame,onReturnToGame,onPurchase,onSignIn,onSignUp}:Props){
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
   const buy=async(item:WalletItem)=>{
@@ -27,6 +29,7 @@ export function ShopPage({session,profile,busy,onPurchase,onSignIn,onSignUp}:Pro
       <div><div className="eyebrow">BÁCH'S CHESS · PLAYER ECONOMY</div><h2>Shop & Ví của kỳ thủ</h2><p>Dùng xu trong game để mua lượt gợi ý và thêm thời gian thi đấu.</p></div>
       <div className="shop-wallet-card"><span>SỐ DƯ HIỆN TẠI</span><strong>{session?money(profile?.balance??0):'—'}</strong><small>Đơn vị tiền ảo · chỉ sử dụng trong Bách's Chess</small></div>
     </header>
+    {canReturnToGame&&<div className="shop-return-banner"><div><b>Đang có ván cờ chưa kết thúc</b><span>Đồng hồ tạm dừng khi bạn ở Shop. Mua vật phẩm xong, quay lại để tiếp tục trận đấu.</span></div><button type="button" onClick={onReturnToGame}>← Quay lại ván cờ</button></div>}
     {!session?<section className="shop-login-gate">
       <div className="shop-gate-icon">♜</div><h3>Đăng nhập để mở Ví và Shop</h3>
       <p>Mỗi tài khoản mới được tặng 20.000 đ. Sau mỗi ván đấu hoàn thành với Bot, bạn nhận thêm 10.000 đ.</p>
