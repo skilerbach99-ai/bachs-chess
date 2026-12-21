@@ -737,3 +737,72 @@
 .game-wallet-reward{display:block;margin-top:4px;color:#5a9a60;font-size:8px;font-weight:900}
 .dark .shop-return-banner{border-color:#3b674b;background:#20382a}.dark .shop-return-banner b{color:#a7d2ad}.dark .shop-return-banner span{color:#a1bba6}.dark .shop-return-banner button{border-color:#4d805c;background:#294432;color:#bce1c3}.dark .game-wallet-reward{color:#a0d2a0}
 @media(max-width:560px){.shop-return-banner{align-items:flex-start;flex-direction:column}.shop-return-banner button{width:100%}}
+
+
+/* BÁCH'S CHESS 1.3 — premium interaction and accessibility polish */
+:root {
+  --bach-focus: #d9bd76;
+  --bach-ease: cubic-bezier(.2,.75,.25,1);
+}
+html { scroll-behavior: smooth; }
+body { text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--bach-focus) !important;
+  outline-offset: 3px;
+}
+button:not(:disabled) { transition: transform .18s var(--bach-ease), box-shadow .18s var(--bach-ease), border-color .18s ease, background-color .18s ease, filter .18s ease; }
+button:not(:disabled):active { transform: translateY(1px) scale(.985); }
+.site-footer { position: relative; isolation: isolate; }
+.site-footer::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 1px;
+  background: linear-gradient(90deg, transparent, #c9aa5b88, transparent);
+}
+.footer-credit button { text-decoration: underline; text-decoration-color: #c9aa5b88; text-underline-offset: 3px; }
+.academy-v2, .opening-page, .coach-page, .shop-page { animation: bachPageIn .38s var(--bach-ease) both; }
+.academy-level-card, .academy-v2-board, .academy-v2-theory, .opening-course-detail,
+.opening-why-grid article, .coach-panel, .shop-product-card {
+  transition: transform .22s var(--bach-ease), box-shadow .22s var(--bach-ease), border-color .22s ease;
+}
+@media (hover:hover) {
+  .academy-level-card:hover, .opening-why-grid article:hover, .coach-panel:hover, .shop-product-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 14px 34px #14251b16;
+  }
+  .opening-course-detail:hover, .academy-v2-board:hover, .academy-v2-theory:hover {
+    box-shadow: 0 12px 30px #14251b12;
+  }
+}
+.opening-start-button, .coach-primary, .shop-buy-button {
+  position: relative; overflow: hidden;
+}
+.opening-start-button::after, .coach-primary::after, .shop-buy-button::after {
+  content: ""; position: absolute; inset: 0; transform: translateX(-120%);
+  background: linear-gradient(105deg, transparent 25%, #ffffff30 50%, transparent 75%);
+  transition: transform .55s var(--bach-ease); pointer-events: none;
+}
+@media (hover:hover) {
+  .opening-start-button:hover::after, .coach-primary:hover::after, .shop-buy-button:hover::after { transform: translateX(120%); }
+}
+:where(.academy-v2-list,.opening-list,.opening-guide-panel,.coach-page,.shop-page) button:disabled {
+  opacity: .48; cursor: not-allowed; filter: saturate(.65);
+}
+@keyframes bachPageIn {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important;
+  }
+}
+@media (max-width: 680px) {
+  .site-footer { gap: 8px; padding: 17px 12px calc(17px + env(safe-area-inset-bottom)); }
+  .footer-meta { line-height: 1.7; }
+  .footer-credit { white-space: nowrap; }
+  .academy-v2, .opening-page, .coach-page, .shop-page { min-width: 0; }
+  .opening-course-detail, .academy-v2-theory, .coach-panel, .shop-product-card { min-width: 0; }
+}
