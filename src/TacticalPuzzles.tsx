@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Chess, type Square } from 'chess.js';
 
-type LichessPuzzle = { id:string; rating:number; plays:number; solution:string[]; themes:string[] };
-type LichessPuzzlePayload = { puzzle:LichessPuzzle; game:{ pgn:string; initialPly:number; } };
+type LichessPuzzle = { id:string; rating:number; plays:number; solution:string[]; themes:string[]; initialPly:number };
+type LichessPuzzlePayload = { puzzle:LichessPuzzle; game:{ pgn:string } };
 type LoadedPuzzle = { id:string; rating:number; plays:number; themes:string[]; fen:string; solution:string[]; side:'white'|'black' };
 type Difficulty='easiest'|'easier'|'normal'|'harder'|'hardest';
 type PuzzleAngle={id:string;label:string;description:string};
@@ -19,9 +19,11 @@ const angles:PuzzleAngle[]=[
 const themeNames:Record<string,string>={mate:'Chiếu hết',mateIn1:'Chiếu hết 1 nước',mateIn2:'Chiếu hết 2 nước',mateIn3:'Chiếu hết 3 nước',fork:'Đòn đôi',pin:'Ghim quân',skewer:'Xiên quân',discoveredAttack:'Tấn công mở',deflection:'Lạc hướng',sacrifice:'Thí quân',hangingPiece:'Quân bị treo',endgame:'Tàn cuộc',promotion:'Phong cấp',advantage:'Tạo ưu thế',crushing:'Thắng áp đảo',defensiveMove:'Phòng thủ',long:'Biến dài',veryLong:'Biến rất dài',middlegame:'Trung cuộc'};
 const hintText:Record<string,string>={mate:'Tìm nước chiếu buộc Vua đối phương vào thế không thể hóa giải.',mateIn1:'Kiểm tra tất cả nước chiếu hợp lệ; chỉ một nước có thể kết thúc ngay.',mateIn2:'Tính trước phản ứng tốt nhất của đối thủ sau nước chiếu đầu tiên.',mateIn3:'Tìm chuỗi nước buộc; đừng dừng lại sau nước chiếu đầu tiên.',fork:'Tìm nước tấn công đồng thời hai mục tiêu có giá trị.',pin:'Quan sát quân nào không thể rời vị trí vì phía sau là mục tiêu quan trọng hơn.',skewer:'Tấn công quân giá trị cao để lộ quân phía sau.',discoveredAttack:'Xem quân nào đang che một đường tấn công của Xe, Tượng hoặc Hậu.',deflection:'Tìm cách kéo quân phòng thủ chủ chốt rời khỏi nhiệm vụ.',sacrifice:'Cân nhắc thí quân để đổi lấy chiếu hết hoặc lợi thế quyết định.',hangingPiece:'Kiểm tra quân nào không được bảo vệ hoặc đang bị quá tải.',endgame:'Tính hoạt động của Vua, Tốt thông và ô phong cấp.',promotion:'Tìm cơ hội tạo Tốt thông hoặc phong cấp.'};
 function makePuzzle(data:LichessPuzzlePayload):LoadedPuzzle{
-  if(!data?.game?.pgn||!Number.isInteger(data.game.initialPly))throw new Error('Phản hồi Lichess thiếu PGN hoặc initialPly.');
+  if(!data?.game?.pgn||!Number.isInteger(data?.puzzle?.initialPly))throw new Error('Phản hồi Lichess thiếu game.pgn hoặc puzzle.initialPly.');
   const full=new Chess();full.loadPgn(data.game.pgn);
-  const history=full.history({verbose:true});const initialPly=Math.max(0,Math.min(history.length,data.game.initialPly));
+  const history=full.history({verbose:true});
+  if(data.puzzle.initialPly<0||data.puzzle.initialPly>history.length)throw new Error('Mốc initialPly của câu đố không khớp với ván PGN.');
+  const initialPly=data.puzzle.initialPly;
   const position=new Chess();history.slice(0,initialPly).forEach(move=>position.move(move));
   if(!data.puzzle?.solution?.length)throw new Error('Dữ liệu câu đố không có lời giải.');
   const check=new Chess(position.fen());
