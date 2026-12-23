@@ -805,3 +805,17 @@ button:not(:disabled):active { transform: translateY(1px) scale(.985); }
   .academy-v2, .opening-page, .coach-page, .shop-page { min-width: 0; }
   .opening-course-detail, .academy-v2-theory, .coach-panel, .shop-product-card { min-width: 0; }
 }
+
+/* Boss achievement unlock */
+.achievement-unlock-backdrop{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:22px;background:rgba(3,10,8,.82);backdrop-filter:blur(12px)}
+.achievement-unlock-dialog{position:relative;width:min(460px,100%);padding:28px 28px 24px;border:1px solid rgba(226,184,83,.55);border-radius:24px;background:radial-gradient(circle at 50% 0%,rgba(29,105,70,.35),transparent 48%),linear-gradient(155deg,#142b21,#091811);box-shadow:0 28px 100px rgba(0,0,0,.6);text-align:center;color:#f5f3e7;animation:achievementPop .35s cubic-bezier(.2,.8,.2,1)}
+.achievement-unlock-close{position:absolute;right:13px;top:10px;border:0;background:transparent;color:#d9e2d6;font-size:27px;cursor:pointer}
+.achievement-unlock-kicker{font-size:10px;letter-spacing:2px;font-weight:800;color:#b9d49c}
+.achievement-unlock-art{width:210px;height:210px;margin:14px auto 6px;filter:drop-shadow(0 12px 22px rgba(0,0,0,.42))}
+.achievement-unlock-art img{width:100%;height:100%;object-fit:contain}
+.achievement-unlock-label{font-size:11px;letter-spacing:2px;color:#f2ce72;font-weight:900}
+.achievement-unlock-dialog h2{margin:9px 0 7px;font-family:Georgia,serif;font-size:27px;color:#ffe8a6}
+.achievement-unlock-dialog p{margin:0;color:#c5d1c5;font-size:14px}
+.achievement-unlock-saved{margin:18px 0;padding:10px;border:1px solid rgba(173,204,154,.2);border-radius:10px;background:rgba(255,255,255,.035);font-size:11px;color:#b8c8b5}
+@keyframes achievementPop{from{opacity:0;transform:translateY(12px) scale(.94)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:520px){.achievement-unlock-dialog{padding:25px 18px 19px}.achievement-unlock-art{width:175px;height:175px}.achievement-unlock-dialog h2{font-size:23px}}
