@@ -272,6 +272,9 @@ export default function App(){
   const [remaining,setRemaining]=useState({white:minutes*60,black:minutes*60});
   const [active,setActive]=useState(false);
   const [gameFinished,setGameFinished]=useState(false);
+  const [unlockedAchievements,setUnlockedAchievements]=useState<string[]>(()=>{try{return JSON.parse(localStorage.getItem('bach-chess-achievements-v1')||'[]') as string[]}catch{return [];}});
+  const [achievementPopup,setAchievementPopup]=useState<{id:string;title:string;description:string;image:string}|null>(null);
+  const achievementAwardedRef=useRef('');
   const [thinking,setThinking]=useState(false);
   const [botError,setBotError]=useState('');
   const [reviewQuality,setReviewQuality]=useState<ReviewQuality>('balanced');
@@ -620,6 +623,33 @@ export default function App(){
     });
     return()=>{cancelled=true;};
   },[game,gameOver,history,playerSide,gameFinished,message,targetElo,account.recordGame,account.setNotice,externalGame]);
+  useEffect(()=>{
+    if(externalGame||!gameOver||history.length===0)return;
+    let result:0|0.5|1|null=null;
+    if(game.isCheckmate()){
+      const winner:Side=game.turn()==='w'?'black':'white';
+      result=winner===playerSide?1:0;
+    }else if(game.isDraw())result=0.5;
+    else if(gameFinished&&message.includes('hết giờ')){
+      const loser:Side=message.startsWith('Trắng')?'white':'black';
+      result=loser===playerSide?0:1;
+    }else if(gameFinished&&message.includes('xin thua'))result=0;
+    if(result!==1)return;
+    const award=activeBot.id==='dao-xuan-bach'
+      ?{id:'ngoi-len-dau-nha-vua',title:'Ngồi lên Đầu Nhà Vua',description:'Đánh bại boss Đào Xuân Bách.',image:'/bachs-chess/achievements/ngoi-len-dau-nha-vua.svg'}
+      :activeBot.id==='le-dinh-thai'
+        ?{id:'chiem-duoc-hanh-dung',title:'Chiếm được Hạnh Dung',description:'Đánh bại boss Lê Đình Thái.',image:'/bachs-chess/achievements/chiem-duoc-hanh-dung.svg'}
+        :null;
+    if(!award)return;
+    const matchKey=currentMatchIdRef.current+':'+award.id;
+    if(achievementAwardedRef.current===matchKey)return;
+    achievementAwardedRef.current=matchKey;
+    if(unlockedAchievements.includes(award.id))return;
+    const next=[...unlockedAchievements,award.id];
+    setUnlockedAchievements(next);
+    localStorage.setItem('bach-chess-achievements-v1',JSON.stringify(next));
+    setAchievementPopup(award);
+  },[externalGame,gameOver,history,game,playerSide,gameFinished,message,activeBot.id,unlockedAchievements]);
   const boardOrientation=review?'white':(flipped?(playerSide==='white'?'black':'white'):playerSide);
   const status=review?'Đang xem lại ván đấu':gameOver?finishText:thinking?'Bot đang suy nghĩ…':finishText;
   const pgn=game.pgn();
@@ -1053,6 +1083,18 @@ export default function App(){
             <div className="review-voice-status">{speechStatus}<br/>{speechVoices.length} giọng hệ thống khả dụng. Tên hai cô là tên hồ sơ trong Bách's Chess; âm thanh được tạo bởi giọng tiếng Việt/tiếng Anh có sẵn trên thiết bị, không sao chép giọng của người thật.</div>
           </div>
           <button className="primary full" onClick={()=>setShowSettings(false)}>Lưu cài đặt</button>
+        </section>
+      </div>}
+      {achievementPopup&&<div className="achievement-unlock-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setAchievementPopup(null);}}>
+        <section className="achievement-unlock-dialog" role="dialog" aria-modal="true" aria-labelledby="achievement-unlock-title">
+          <button className="achievement-unlock-close" type="button" onClick={()=>setAchievementPopup(null)} aria-label="Đóng">×</button>
+          <div className="achievement-unlock-kicker">BÁCH'S CHESS · ACHIEVEMENT UNLOCKED</div>
+          <div className="achievement-unlock-art"><img src={achievementPopup.image} alt={achievementPopup.title}/></div>
+          <div className="achievement-unlock-label">✦ THÀNH TỰU MỚI ✦</div>
+          <h2 id="achievement-unlock-title">{achievementPopup.title}</h2>
+          <p>{achievementPopup.description}</p>
+          <div className="achievement-unlock-saved">Đã lưu vào bộ sưu tập thành tựu trên thiết bị này.</div>
+          <button className="primary full" type="button" onClick={()=>setAchievementPopup(null)}>Tuyệt vời!</button>
         </section>
       </div>}
       {showCredits&&<div className="credits-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)setShowCredits(false);}}>
