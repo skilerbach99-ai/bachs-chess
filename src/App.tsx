@@ -223,7 +223,7 @@ function makeGameReviewNarration(language:ReviewSpeechLanguage,rows:Ply[],player
     return 'Game review by Sweetie Fox. The game result: '+resultEnglish+'. You played against '+opponentEnglish+'. Estimated accuracy: White '+whiteAccuracy.toFixed(1)+' percent, Black '+blackAccuracy.toFixed(1)+' percent. Your estimated accuracy was '+ownAccuracy.toFixed(1)+' percent. Your moves included '+severe+' mistakes or blunders, '+inaccuracies+' inaccuracies, and '+missed+' missed wins. '+(details||'Your moves were mostly sound according to the current Stockfish review.')+' These accuracy figures are calculated by Bach’s Chess and are not Chess.com accuracy ratings.';
   }
   const details=playerMistakes.map(row=>'Ở nước thứ '+moveNo(row.index)+', bạn đi '+row.san+', trong khi Stockfish đề xuất '+(row.best||'một phương án khác')+'. Nước này được đánh giá là '+markVi(row.mark)+'.').join(' ');
-  return 'Cô Nguyễn Phương Anh xin đọc nhận xét ván đấu. '+outcome+'. Bạn đã đấu với '+opponent+'. Độ chính xác ước tính của Trắng là '+whiteAccuracy.toFixed(1)+' phần trăm, Đen là '+blackAccuracy.toFixed(1)+' phần trăm. Độ chính xác của bạn là '+ownAccuracy.toFixed(1)+' phần trăm. Các nước đi của bạn có '+severe+' sai lầm hoặc sai lầm nghiêm trọng, '+inaccuracies+' nước chưa chính xác và '+missed+' lần bỏ lỡ cơ hội thắng. '+(details||'Nhìn chung, các nước đi của bạn tương đối ổn theo đánh giá Stockfish trong ván này.')+' Lưu ý, đây là chỉ số ước tính theo công thức của Bách’s Chess, không phải chỉ số Accuracy của Chess.com.';
+  return 'Cô Đinh thị Hồng Thuý xin đọc nhận xét ván đấu. '+outcome+'. Bạn đã đấu với '+opponent+'. Độ chính xác ước tính của Trắng là '+whiteAccuracy.toFixed(1)+' phần trăm, Đen là '+blackAccuracy.toFixed(1)+' phần trăm. Độ chính xác của bạn là '+ownAccuracy.toFixed(1)+' phần trăm. Các nước đi của bạn có '+severe+' sai lầm hoặc sai lầm nghiêm trọng, '+inaccuracies+' nước chưa chính xác và '+missed+' lần bỏ lỡ cơ hội thắng. '+(details||'Nhìn chung, các nước đi của bạn tương đối ổn theo đánh giá Stockfish trong ván này.')+' Lưu ý, đây là chỉ số ước tính theo công thức của Bách’s Chess, không phải chỉ số Accuracy của Chess.com.';
 }
 function getPositionMetrics(position:Chess){
   const values={p:1,n:3,b:3.25,r:5,q:9,k:0};
@@ -359,7 +359,7 @@ export default function App(){
       utterance.rate=reviewSpeechRate;
       utterance.pitch=1.06;
       utterance.volume=Math.max(.2,Math.min(1,soundVolume/100));
-      utterance.onstart=()=>setSpeechStatus(language==='vi'?'Cô Nguyễn Phương Anh đang đọc…':'Cô Sweetie Fox is speaking…');
+      utterance.onstart=()=>setSpeechStatus(language==='vi'?'Cô Đinh thị Hồng Thuý đang đọc…':'Cô Sweetie Fox is speaking…');
       utterance.onend=()=>setSpeechStatus('Đã đọc xong nhận xét ván đấu.');
       utterance.onerror=event=>setSpeechStatus('Không thể phát giọng đọc: '+event.error+'. Hãy kiểm tra giọng ngôn ngữ trong cài đặt thiết bị.');
       window.speechSynthesis.speak(utterance);
@@ -388,7 +388,7 @@ export default function App(){
   };
   const testReviewVoice=(language:ReviewSpeechLanguage)=>{
     const sample=language==='vi'
-      ?'Xin chào! Tôi là cô Nguyễn Phương Anh. Tôi sẽ đọc nhận xét, độ chính xác và những nước đi quan trọng trong ván cờ của bạn.'
+      ?'Xin chào! Tôi là cô Đinh thị Hồng Thuý. Tôi sẽ đọc nhận xét, độ chính xác và những nước đi quan trọng trong ván cờ của bạn.'
       :'Hello! I am Sweetie Fox. I will read your chess game review, estimated accuracy, and the most important moves.';
     speakReviewText(language,sample);
   };
@@ -1005,7 +1005,7 @@ export default function App(){
               <div className="game-review-voice-card review-voice-compact">
                 <div className="game-review-voice-heading"><div><small>AI VOICE REVIEW</small><b>Nghe đánh giá ván đấu</b></div><span>{speechStatus}</span></div>
                 <div className="game-review-voice-actions">
-                  <button onClick={()=>speakGameReview('vi')} disabled={!analysis.length}>🎙 Cô Nguyễn Phương Anh</button>
+                  <button onClick={()=>speakGameReview('vi')} disabled={!analysis.length}>🎙 Cô Đinh thị Hồng Thuý</button>
                   <button onClick={()=>speakGameReview('en')} disabled={!analysis.length}>🎙 Cô Sweetie Fox</button>
                   <button className="stop" onClick={stopReviewSpeech}>■ Dừng</button>
                 </div>
@@ -1039,7 +1039,7 @@ export default function App(){
             <p>Hai hồ sơ giọng đọc cho phần tổng kết sau mỗi ván và nhận xét từng nước đi.</p>
             <div className="review-voice-options">
               <article className={reviewVoiceChoice==='pa'?'selected':''}>
-                <div><b>Cô Nguyễn Phương Anh</b><small>Tiếng Việt · Giọng đọc nữ</small></div>
+                <div><b>Cô Đinh thị Hồng Thuý</b><small>Tiếng Việt · Giọng đọc nữ</small></div>
                 <button type="button" onClick={()=>{setReviewVoiceChoice('pa');testReviewVoice('vi');}}>Chọn & nghe thử</button>
               </article>
               <article className={reviewVoiceChoice==='sweetie'?'selected':''}>
