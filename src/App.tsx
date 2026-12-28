@@ -6,6 +6,7 @@ import { AcademyPage, OpeningExplorer } from './Academy';
 import { TacticalPuzzles } from './TacticalPuzzles';
 import { EndgameTraining } from './EndgameTraining';
 import { AIChessCoach, saveCoachGameRecord } from './AIChessCoach';
+import { submitCoachGameRecord } from './account';
 import { ChessComArchive, type ArchiveGame, type ChessComProfile } from './ChessComArchive';
 import { AccountCenter } from './AccountCenter';
 import { useChessAccount } from './useChessAccount';
@@ -546,7 +547,9 @@ export default function App(){
         else if(game.isDraw())coachResult='draw';
         else if(gameFinished&&message.includes('hết giờ')){const loser:Side=message.startsWith('Trắng')?'white':'black';coachResult=loser===playerSide?'loss':'win';}
         else if(gameFinished&&message.includes('xin thua'))coachResult='loss';
-        saveCoachGameRecord({id:String(Date.now()),playedAt:new Date().toISOString(),botElo:targetElo,playerSide,result:coachResult,pgn:game.pgn(),moves:coachMoves});
+        const coachRecord={id:String(Date.now()),playedAt:new Date().toISOString(),botElo:targetElo,playerSide,result:coachResult,pgn:game.pgn(),moves:coachMoves};
+        saveCoachGameRecord(coachRecord);
+        if(account.session)void submitCoachGameRecord(account.session,coachRecord).catch(error=>console.warn('Lịch sử Coach đã lưu trên thiết bị nhưng chưa đồng bộ được lên tài khoản.',error));
       }
       setReview(true);setReviewIndex(snapshot.length);setMessage('Phân tích hoàn tất · '+preset.label+'. Chọn nước đi phía trên để xem đánh giá, Best Move và biến thể.');
       if(autoReadReview){
@@ -919,7 +922,7 @@ export default function App(){
         onAnalyze={fen=>search(fen,Math.max(12,engineConfig.depth),engineConfig.time,{...engineOptions,multiPV:3})}
         onPracticeWithBot={fen=>{currentMatchIdRef.current=createMatchId();const g=new Chess(fen);setExternalGame(false);setImportedGameLabel('');setGame(g);gameRef.current=g;setHistory([]);historyRef.current=[];setGameFinished(false);setShowGameReview(false);setReview(false);setReviewIndex(0);setAnalysis([]);setEvalPoints([]);setActive(true);setPlayerSide(g.turn()==='w'?'white':'black');setMinutes(0);setRemaining({white:0,black:0});setScreen('game');setTab('moves');setMessage('Đã nạp thế cờ tàn cuộc. Bạn đi trước theo lượt trong FEN.');}}
       />}
-      {screen==='coach'&&<AIChessCoach onTactics={()=>setScreen('tactics')} onEndgames={()=>setScreen('endgames')} onAnalysis={goToGameAnalysis}/>}
+      {screen==='coach'&&<AIChessCoach onTactics={()=>setScreen('tactics')} onEndgames={()=>setScreen('endgames')} onAnalysis={goToGameAnalysis} session={account.session}/>}
       {screen==='shop'&&<ShopPage session={account.session} profile={account.profile} busy={account.walletBusy} canReturnToGame={active&&!gameOver&&history.length>0} onReturnToGame={()=>setScreen('game')} onPurchase={account.purchaseItem} onSignIn={()=>openAccount('signin')} onSignUp={()=>openAccount('signup')}/>}
       {screen==='assistant'&&<PhanhXinh key={account.session?.user.id||'guest'} session={account.session} onSignIn={()=>openAccount('signin')} onSignUp={()=>openAccount('signup')}/> }
       {screen==='chesscom'&&<ChessComArchive onImportGame={importChessComGame}/>}
