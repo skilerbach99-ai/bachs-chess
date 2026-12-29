@@ -548,7 +548,7 @@ export default function App(){
         else if(gameFinished&&message.includes('hết giờ')){const loser:Side=message.startsWith('Trắng')?'white':'black';coachResult=loser===playerSide?'loss':'win';}
         else if(gameFinished&&message.includes('xin thua'))coachResult='loss';
         const coachRecord={id:String(Date.now()),playedAt:new Date().toISOString(),botElo:targetElo,playerSide,result:coachResult,pgn:game.pgn(),moves:coachMoves};
-        saveCoachGameRecord(coachRecord);
+        saveCoachGameRecord(coachRecord,account.session?.user.id);
         if(account.session)void submitCoachGameRecord(account.session,coachRecord).catch(error=>console.warn('Lịch sử Coach đã lưu trên thiết bị nhưng chưa đồng bộ được lên tài khoản.',error));
       }
       setReview(true);setReviewIndex(snapshot.length);setMessage('Phân tích hoàn tất · '+preset.label+'. Chọn nước đi phía trên để xem đánh giá, Best Move và biến thể.');
