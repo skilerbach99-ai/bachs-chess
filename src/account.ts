@@ -30,6 +30,9 @@ export type RatedGameResult = {
   accuracy?: number | null;
 };
 
+export type CoachMove = { mover:'white'|'black'; mark:string; loss:number; san:string; best?:string };
+export type CoachGameRecord = { id:string; playedAt:string; botElo:number; playerSide:'white'|'black'; result:'win'|'draw'|'loss'|'unknown'; pgn:string; moves:CoachMove[] };
+
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
 const SESSION_KEY = 'bachs-chess-auth-session-v1';
@@ -49,7 +52,9 @@ const headers = (token?: string) => ({ apikey: KEY, Authorization: `Bearer ${tok
 
 async function request(path: string, init: RequestInit = {}, token?: string) {
   if (!accountConfigured) throw new Error('Tài khoản trực tuyến chưa được cấu hình. Cần kết nối Supabase trước khi đăng ký.');
-  const response = await fetch(`${SUPABASE_URL}${path}`, { ...init, headers: headers(token) });
+  const requestHeaders = new Headers(headers(token));
+  new Headers(init.headers).forEach((value, key) => requestHeaders.set(key, value));
+  const response = await fetch(`${SUPABASE_URL}${path}`, { ...init, headers: requestHeaders });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.msg || body.message || body.error_description || body.error || `Yêu cầu thất bại (${response.status})`);
   return body;
@@ -194,6 +199,44 @@ export async function submitRatedGame(session: ChessSession, game: RatedGameResu
     body: JSON.stringify({ p_result: game.result, p_bot_elo: game.botElo, p_pgn: game.pgn, p_match_id:matchId, p_accuracy: game.accuracy ?? null, p_engine_version: 'Stockfish 19 Lite' })
   }, session.access_token);
   return result as { old_rating: number; new_rating: number; rating_change: number; games_played: number; result: number; balance:number; hint_credits:number; time_boosts:number; reward?:number; already_recorded?:boolean };
+}
+
+type CoachGameRow = {
+  client_record_id:string;
+  played_at:string;
+  bot_elo:number;
+  player_side:'white'|'black';
+  result:'win'|'draw'|'loss'|'unknown';
+  pgn:string;
+  moves:CoachMove[];
+};
+
+function coachRecordFromRow(row:CoachGameRow):CoachGameRecord {
+  return { id:row.client_record_id, playedAt:row.played_at, botElo:row.bot_elo, playerSide:row.player_side, result:row.result, pgn:row.pgn, moves:Array.isArray(row.moves)?row.moves:[] };
+}
+
+export async function fetchCoachGameRecords(session:ChessSession):Promise<CoachGameRecord[]> {
+  const valid=await refreshAccountSession(session);
+  const rows=await request(`/rest/v1/chess_coach_records?user_id=eq.${encodeURIComponent(valid.user.id)}&select=client_record_id,played_at,bot_elo,player_side,result,pgn,moves&order=played_at.desc&limit=60`,{},valid.access_token);
+  return Array.isArray(rows)?(rows as CoachGameRow[]).map(coachRecordFromRow):[];
+}
+
+export async function submitCoachGameRecord(session:ChessSession,record:CoachGameRecord):Promise<void> {
+  const valid=await refreshAccountSession(session);
+  await request('/rest/v1/chess_coach_records?on_conflict=user_id,client_record_id',{
+    method:'POST',
+    headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+    body:JSON.stringify({
+      user_id:valid.user.id,
+      client_record_id:record.id,
+      played_at:record.playedAt,
+      bot_elo:record.botElo,
+      player_side:record.playerSide,
+      result:record.result,
+      pgn:record.pgn,
+      moves:record.moves
+    })
+  },valid.access_token);
 }
 
 export function getGuestRating() {
