@@ -2,15 +2,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { fetchCoachGameRecords, type ChessSession, type CoachGameRecord } from './account';
 
 const STORAGE_KEY='bach-ai-coach-history-v1';
-export function saveCoachGameRecord(record:CoachGameRecord){
+function storageKey(userId?:string){return userId?`${STORAGE_KEY}:user:${userId}`:STORAGE_KEY;}
+export function saveCoachGameRecord(record:CoachGameRecord,userId?:string){
   try{
-    const old=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]') as CoachGameRecord[];
+    const key=storageKey(userId);
+    const old=JSON.parse(localStorage.getItem(key)||'[]') as CoachGameRecord[];
     const next=[record,...old.filter(x=>x.id!==record.id&&!(x.pgn===record.pgn&&x.playerSide===record.playerSide))].slice(0,60);
-    localStorage.setItem(STORAGE_KEY,JSON.stringify(next));
+    localStorage.setItem(key,JSON.stringify(next));
   }catch(error){console.warn('Không thể lưu lịch sử AI Coach trên thiết bị này.',error);}
 }
-function readRecords():CoachGameRecord[]{
-  try{const data=JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]');return Array.isArray(data)?data.filter(x=>x&&Array.isArray(x.moves)):[];}catch{return [];}
+function readRecords(userId?:string):CoachGameRecord[]{
+  try{const data=JSON.parse(localStorage.getItem(storageKey(userId))||'[]');return Array.isArray(data)?data.filter(x=>x&&Array.isArray(x.moves)):[];}catch{return [];}
 }
 function mergeRecords(local:CoachGameRecord[],cloud:CoachGameRecord[]):CoachGameRecord[]{
   const merged=new Map<string,CoachGameRecord>();
@@ -25,7 +27,7 @@ export function AIChessCoach({onTactics,onEndgames,onAnalysis,session}:{onTactic
   const [refresh,setRefresh]=useState(0);
   const [cloudRecords,setCloudRecords]=useState<CoachGameRecord[]>([]);
   const [syncStatus,setSyncStatus]=useState<'local'|'loading'|'synced'|'error'>('local');
-  const records=useMemo(()=>mergeRecords(readRecords(),cloudRecords),[refresh,cloudRecords]);
+  const records=useMemo(()=>mergeRecords(readRecords(session?.user.id),cloudRecords),[refresh,cloudRecords,session?.user.id]);
   useEffect(()=>{
     let active=true;
     if(!session){setCloudRecords([]);setSyncStatus('local');return ()=>{active=false;};}
